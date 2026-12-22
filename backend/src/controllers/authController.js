@@ -11,22 +11,57 @@ const signToken = (user) => {
   );
 };
 
-// Register new user
+// Register new user with input validation
 exports.register = async (req, res) => {
   try {
     const { name, email, password, role, phone } = req.body;
 
+    // Check required fields
+    if (!name || !email || !password) {
+      return res.status(400).json({
+        message: 'Name, email and password are required'
+      });
+    }
+
+    // Validate password length
+    if (password.length < 6) {
+      return res.status(400).json({
+        message: 'Password must be at least 6 characters'
+      });
+    }
+
+    // Check if email already exists
+    const existing = await User.findOne({
+      email: email.toLowerCase()
+    });
+
+    if (existing) {
+      return res.status(409).json({
+        message: 'Email already registered'
+      });
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+
     const user = await User.create({
       name,
-      email,
-      password,
+      email: email.toLowerCase(),
+      password: hashedPassword,
       role: role || 'patient',
       phone: phone || null
     });
 
+    const token = signToken(user);
+
     res.status(201).json({
       message: 'Registration successful',
-      user
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role
+      }
     });
   } catch (error) {
     console.error(error);
