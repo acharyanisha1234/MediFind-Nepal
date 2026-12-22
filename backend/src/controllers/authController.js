@@ -10,3 +10,26 @@ const signToken = (user) => {
     { expiresIn: process.env.JWT_EXPIRES_IN }
   );
 };
+
+// Register new user
+exports.register = async (req, res) => {
+  try {
+    const { name, email, password, role, phone } = req.body;
+
+    const user = await User.create({
+      name,
+      email,
+      password,
+      role: role || 'patient',
+      phone: phone || null
+    });
+
+    res.status(201).json({
+      message: 'Registration successful',
+      user
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Server error' });
+  }
+};
