@@ -34,7 +34,7 @@ exports.verifyToken = (req, res, next) => {
       });
     }
 
-    // Verify token
+    // Verify JWT token
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET,
@@ -51,6 +51,7 @@ exports.verifyToken = (req, res, next) => {
     next();
 
   } catch (error) {
+    // Handle invalid or expired tokens
     if (
       error.name === 'TokenExpiredError' ||
       error.name === 'JsonWebTokenError' ||
@@ -69,4 +70,28 @@ exports.verifyToken = (req, res, next) => {
       message: 'Authentication failed'
     });
   }
+};
+
+// Authorize users based on their roles
+exports.authorizeRoles = (...allowedRoles) => {
+  return (req, res, next) => {
+
+    // Check user authentication
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        message: 'Authentication required'
+      });
+    }
+
+    // Check user role permissions
+    if (!allowedRoles.includes(req.user.role)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied: insufficient permissions'
+      });
+    }
+
+    next();
+  };
 };
