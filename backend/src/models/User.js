@@ -17,6 +17,15 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: [true, 'Password is required'],
     minlength: 6
+  },
+  role: {
+    type: String,
+    enum: ['patient', 'pharmacy', 'admin'],
+    default: 'patient'
+  },
+  phone: {
+    type: String,
+    default: null
   }
 });
 
