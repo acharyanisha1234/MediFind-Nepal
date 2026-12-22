@@ -1,25 +1,65 @@
+
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 
 // Generate JWT token for authenticated user
 const signToken = (user) => {
+  if (!process.env.JWT_SECRET) {
+    throw new Error('JWT_SECRET is not configured');
+  }
+
   return jwt.sign(
-    { id: user._id, email: user.email, role: user.role },
+    {
+      id: user._id,
+      email: user.email,
+      role: user.role
+    },
     process.env.JWT_SECRET,
-    { expiresIn: process.env.JWT_EXPIRES_IN }
+    {
+      expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+    }
   );
 };
 
-// Register new user with input validation
+// Register new patient
 exports.register = async (req, res) => {
   try {
-    const { name, email, password, role, phone } = req.body;
+    const { name, email, password, phone } = req.body;
 
-    // Check required fields
+    // Validate required fields
     if (!name || !email || !password) {
       return res.status(400).json({
         message: 'Name, email and password are required'
+      });
+    }
+
+    // Validate input types
+    if (
+      typeof name !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string'
+    ) {
+      return res.status(400).json({
+        message: 'Invalid input format'
+      });
+    }
+
+    const cleanName = name.trim();
+    const cleanEmail = email.trim().toLowerCase();
+
+    if (!cleanName || !cleanEmail) {
+      return res.status(400).json({
+        message: 'Name and email cannot be empty'
+      });
+    }
+
+    // Basic email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+    if (!emailRegex.test(cleanEmail)) {
+      return res.status(400).json({
+        message: 'Please provide a valid email address'
       });
     }
 
@@ -31,29 +71,32 @@ exports.register = async (req, res) => {
     }
 
     // Check if email already exists
-    const existing = await User.findOne({
-      email: email.toLowerCase()
+    const existingUser = await User.findOne({
+      email: cleanEmail
     });
 
-    if (existing) {
+    if (existingUser) {
       return res.status(409).json({
         message: 'Email already registered'
       });
     }
 
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Hash password before saving
+    const hashedPassword = await bcrypt.hash(password, 12);
 
+    // Public registration is restricted to patient role
     const user = await User.create({
-      name,
-      email: email.toLowerCase(),
+      name: cleanName,
+      email: cleanEmail,
       password: hashedPassword,
-      role: role || 'patient',
+      role: 'patient',
       phone: phone || null
     });
 
+    // Generate JWT token
     const token = signToken(user);
 
-    res.status(201).json({
+    return res.status(201).json({
       message: 'Registration successful',
       token,
       user: {
@@ -63,9 +106,19 @@ exports.register = async (req, res) => {
         role: user.role
       }
     });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error' });
+    console.error('Registration error:', error.message);
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: 'Email already registered'
+      });
+    }
+
+    return res.status(500).json({
+      message: 'Server error'
+    });
   }
 };
 
@@ -74,16 +127,27 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Validate login fields
+    // Validate required fields
     if (!email || !password) {
       return res.status(400).json({
         message: 'Email and password are required'
       });
     }
 
+    if (
+      typeof email !== 'string' ||
+      typeof password !== 'string'
+    ) {
+      return res.status(400).json({
+        message: 'Invalid input format'
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
     // Find user by email
     const user = await User.findOne({
-      email: email.toLowerCase()
+      email: cleanEmail
     });
 
     if (!user) {
@@ -92,8 +156,11 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Compare entered password with stored hashed password
-    const isMatch = await bcrypt.compare(password, user.password);
+    // Compare entered password with hashed password
+    const isMatch = await bcrypt.compare(
+      password,
+      user.password
+    );
 
     if (!isMatch) {
       return res.status(401).json({
@@ -101,10 +168,10 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Generate authentication token
+    // Generate JWT token
     const token = signToken(user);
 
-    res.json({
+    return res.status(200).json({
       message: 'Login successful',
       token,
       user: {
@@ -114,8 +181,12 @@ exports.login = async (req, res) => {
         role: user.role
       }
     });
+
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: 'Server error' });
+    console.error('Login error:', error.message);
+
+    return res.status(500).json({
+      message: 'Server error'
+    });
   }
 };
