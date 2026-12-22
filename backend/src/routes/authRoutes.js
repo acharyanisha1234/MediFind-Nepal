@@ -18,3 +18,42 @@ router.post('/register', register);
 router.post('/login', login);
 
 module.exports = router;
+
+const {
+  verifyToken,
+  authorizeRoles
+} = require('../middleware/authMiddleware');
+
+// @route   GET /api/auth/profile
+// @desc    Get authenticated user's profile information
+// @access  Private
+router.get(
+  '/profile',
+  verifyToken,
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'User profile retrieved successfully',
+      user: {
+        id: req.user.id,
+        email: req.user.email,
+        role: req.user.role
+      }
+    });
+  }
+);
+
+// @route   GET /api/auth/patient
+// @desc    Access patient-only route
+// @access  Private - Patient
+router.get(
+  '/patient',
+  verifyToken,
+  authorizeRoles('patient'),
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Patient access granted'
+    });
+  }
+);
