@@ -1,9 +1,15 @@
+
 const express = require('express');
 
 const {
   register,
   login
 } = require('../controllers/authController');
+
+const {
+  verifyToken,
+  authorizeRoles
+} = require('../middleware/authMiddleware');
 
 const router = express.Router();
 
@@ -16,13 +22,6 @@ router.post('/register', register);
 // @desc    Login user
 // @access  Public
 router.post('/login', login);
-
-module.exports = router;
-
-const {
-  verifyToken,
-  authorizeRoles
-} = require('../middleware/authMiddleware');
 
 // @route   GET /api/auth/profile
 // @desc    Get authenticated user's profile information
@@ -57,3 +56,5 @@ router.get(
     });
   }
 );
+
+module.exports = router;
