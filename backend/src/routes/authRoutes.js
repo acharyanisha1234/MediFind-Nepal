@@ -4,6 +4,7 @@ const express = require('express');
 const {
   register,
   login,
+  logout,
   getProfile,
   updateProfile,
   changePassword,
@@ -27,6 +28,15 @@ router.post('/register', register);
 // @desc    Login user
 // @access  Public
 router.post('/login', login);
+
+// @route   POST /api/auth/logout
+// @desc    Logout user and invalidate all sessions
+// @access  Private
+router.post(
+  '/logout',
+  verifyToken,
+  logout
+);
 
 // @route   GET /api/auth/profile
 // @desc    Get authenticated user's profile
