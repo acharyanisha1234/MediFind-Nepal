@@ -3,6 +3,9 @@ const mongoose = require('mongoose');
 
 const PharmacyApplication = require('../models/PharmacyApplication');
 const User = require('../models/User');
+const {
+  getPrivateFileUrl
+} = require('../services/fileStorageService');
 
 // Get all pending pharmacy applications
 exports.getPendingApplications = async (req, res) => {
@@ -237,5 +240,56 @@ exports.rejectPharmacy = async (req, res) => {
 
   } finally {
     await session.endSession();
+  }
+};
+
+// Get pharmacy application documents securely
+exports.getPharmacyDocuments = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+
+    // Find pharmacy application
+    const application = await PharmacyApplication.findById(
+      applicationId
+    ).select('pharmacyName email documents status');
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pharmacy application not found'
+      });
+    }
+
+    // Generate temporary signed URLs
+    const documents = await Promise.all(
+      application.documents.map(async (document) => ({
+        documentType: document.documentType,
+        originalName: document.originalName,
+        mimeType: document.mimeType,
+        size: document.size,
+        url: await getPrivateFileUrl(document.storageKey),
+        expiresIn: 300
+      }))
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Pharmacy documents retrieved successfully',
+      data: {
+        applicationId: application._id,
+        pharmacyName: application.pharmacyName,
+        email: application.email,
+        status: application.status,
+        documents
+      }
+    });
+
+  } catch (error) {
+    console.error('Get pharmacy documents error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve pharmacy documents'
+    });
   }
 };

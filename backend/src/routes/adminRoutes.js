@@ -1,9 +1,11 @@
+
 const express = require('express');
 
 const {
   getPendingApplications,
   approvePharmacy,
-  rejectPharmacy
+  rejectPharmacy,
+  getPharmacyDocuments
 } = require('../controllers/adminController');
 
 const {
@@ -13,7 +15,6 @@ const {
 
 const router = express.Router();
 
-
 // Get pending pharmacy applications
 router.get(
   '/pharmacies/pending',
@@ -21,6 +22,7 @@ router.get(
   authorizeRoles('admin'),
   getPendingApplications
 );
+
 // Approve pharmacy application
 router.patch(
   '/pharmacies/:applicationId/approve',
@@ -36,4 +38,13 @@ router.patch(
   authorizeRoles('admin'),
   rejectPharmacy
 );
+
+// Get pharmacy application documents
+router.get(
+  '/pharmacies/:applicationId/documents',
+  verifyToken,
+  authorizeRoles('admin'),
+  getPharmacyDocuments
+);
+
 module.exports = router;
