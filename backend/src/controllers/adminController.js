@@ -51,16 +51,26 @@ exports.getPendingApplications = async (req, res) => {
   }
 };
 
+
 // Approve pharmacy application
 exports.approvePharmacy = async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
+    const { applicationId } = req.params;
+
+    if (!mongoose.isValidObjectId(applicationId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid pharmacy application ID'
+      });
+    }
+
     let result = null;
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
-        req.params.applicationId
+        applicationId
       ).session(session);
 
       if (!application) {
@@ -68,7 +78,8 @@ exports.approvePharmacy = async (req, res) => {
         return;
       }
 
-      if (application.status !== 'pending') {
+      // Allow pending and under-review applications
+      if (!['pending', 'under_review'].includes(application.status)) {
         result = 'already_reviewed';
         return;
       }
@@ -118,7 +129,7 @@ exports.approvePharmacy = async (req, res) => {
       success: true,
       message: 'Pharmacy application approved successfully',
       data: {
-        applicationId: req.params.applicationId,
+        applicationId,
         applicationStatus: 'approved',
         accountStatus: 'active'
       }
@@ -137,12 +148,21 @@ exports.approvePharmacy = async (req, res) => {
   }
 };
 
+
 // Reject pharmacy application
 exports.rejectPharmacy = async (req, res) => {
   const session = await mongoose.startSession();
 
   try {
+    const { applicationId } = req.params;
     const { rejectionReason } = req.body;
+
+    if (!mongoose.isValidObjectId(applicationId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid pharmacy application ID'
+      });
+    }
 
     if (
       typeof rejectionReason !== 'string' ||
@@ -165,7 +185,7 @@ exports.rejectPharmacy = async (req, res) => {
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
-        req.params.applicationId
+        applicationId
       ).session(session);
 
       if (!application) {
@@ -173,7 +193,8 @@ exports.rejectPharmacy = async (req, res) => {
         return;
       }
 
-      if (application.status !== 'pending') {
+      // Allow pending and under-review applications
+      if (!['pending', 'under_review'].includes(application.status)) {
         result = 'already_reviewed';
         return;
       }
@@ -223,7 +244,7 @@ exports.rejectPharmacy = async (req, res) => {
       success: true,
       message: 'Pharmacy application rejected successfully',
       data: {
-        applicationId: req.params.applicationId,
+        applicationId,
         applicationStatus: 'rejected',
         accountStatus: 'rejected',
         rejectionReason: rejectionReason.trim()
@@ -243,12 +264,19 @@ exports.rejectPharmacy = async (req, res) => {
   }
 };
 
+
 // Get pharmacy application documents securely
 exports.getPharmacyDocuments = async (req, res) => {
   try {
     const { applicationId } = req.params;
 
-    // Find pharmacy application
+    if (!mongoose.isValidObjectId(applicationId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid pharmacy application ID'
+      });
+    }
+
     const application = await PharmacyApplication.findById(
       applicationId
     ).select('pharmacyName email documents status');
@@ -260,7 +288,6 @@ exports.getPharmacyDocuments = async (req, res) => {
       });
     }
 
-    // Generate temporary signed URLs
     const documents = await Promise.all(
       application.documents.map(async (document) => ({
         documentType: document.documentType,
@@ -300,7 +327,6 @@ exports.getAllPharmacyApplications = async (req, res) => {
   try {
     const { status } = req.query;
 
-    // Pagination values
     const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
     const limit = Math.min(
       Math.max(parseInt(req.query.limit, 10) || 10, 1),
@@ -309,7 +335,6 @@ exports.getAllPharmacyApplications = async (req, res) => {
 
     const skip = (page - 1) * limit;
 
-    // Allowed application statuses
     const allowedStatuses = [
       'pending',
       'under_review',
@@ -317,7 +342,6 @@ exports.getAllPharmacyApplications = async (req, res) => {
       'rejected'
     ];
 
-    // Validate status filter
     if (status && !allowedStatuses.includes(status)) {
       return res.status(400).json({
         success: false,
@@ -325,15 +349,12 @@ exports.getAllPharmacyApplications = async (req, res) => {
       });
     }
 
-    // Build database filter
     const filter = status ? { status } : {};
 
-    // Get total matching applications
     const totalApplications = await PharmacyApplication.countDocuments(
       filter
     );
 
-    // Retrieve applications
     const applications = await PharmacyApplication.find(filter)
       .select(
         'pharmacyName ownerName email phone address registrationNumber documents status rejectionReason reviewedBy reviewedAt createdAt'
@@ -397,11 +418,13 @@ exports.getDashboardStatistics = async (req, res) => {
     const [
       totalApplications,
       pendingApplications,
+      underReviewApplications,
       approvedApplications,
       rejectedApplications
     ] = await Promise.all([
       PharmacyApplication.countDocuments(),
       PharmacyApplication.countDocuments({ status: 'pending' }),
+      PharmacyApplication.countDocuments({ status: 'under_review' }),
       PharmacyApplication.countDocuments({ status: 'approved' }),
       PharmacyApplication.countDocuments({ status: 'rejected' })
     ]);
@@ -412,10 +435,12 @@ exports.getDashboardStatistics = async (req, res) => {
       data: {
         totalApplications,
         pendingApplications,
+        underReviewApplications,
         approvedApplications,
         rejectedApplications
       }
     });
+
   } catch (error) {
     console.error('Get dashboard statistics error:', error);
 
@@ -427,13 +452,18 @@ exports.getDashboardStatistics = async (req, res) => {
 };
 
 
-
- // Mark pharmacy application as under review
+// Mark pharmacy application as under review
 exports.markApplicationUnderReview = async (req, res) => {
   try {
     const { applicationId } = req.params;
 
-    // Find the pharmacy application
+    if (!mongoose.isValidObjectId(applicationId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid pharmacy application ID'
+      });
+    }
+
     const application = await PharmacyApplication.findById(applicationId);
 
     if (!application) {
@@ -443,7 +473,6 @@ exports.markApplicationUnderReview = async (req, res) => {
       });
     }
 
-    // Only pending applications can be moved to under review
     if (application.status !== 'pending') {
       return res.status(409).json({
         success: false,
@@ -451,8 +480,9 @@ exports.markApplicationUnderReview = async (req, res) => {
       });
     }
 
-    // Update application status
     application.status = 'under_review';
+    application.reviewedBy = req.user.id;
+    application.reviewedAt = new Date();
 
     await application.save();
 
@@ -464,6 +494,7 @@ exports.markApplicationUnderReview = async (req, res) => {
         applicationStatus: application.status
       }
     });
+
   } catch (error) {
     console.error('Mark application under review error:', error);
 

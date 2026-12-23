@@ -7,7 +7,8 @@ const {
   rejectPharmacy,
   getPharmacyDocuments,
   getAllPharmacyApplications,
-  getDashboardStatistics
+  getDashboardStatistics,
+  markApplicationUnderReview
 } = require('../controllers/adminController');
 
 const {
@@ -41,7 +42,15 @@ router.get(
   getDashboardStatistics
 );
 
-// Approve a pending pharmacy application
+// Mark a pending pharmacy application as under review
+router.patch(
+  '/pharmacies/:applicationId/review',
+  verifyToken,
+  authorizeRoles('admin'),
+  markApplicationUnderReview
+);
+
+// Approve a pharmacy application
 router.patch(
   '/pharmacies/:applicationId/approve',
   verifyToken,
@@ -49,7 +58,7 @@ router.patch(
   approvePharmacy
 );
 
-// Reject a pending pharmacy application with reason
+// Reject a pharmacy application with a reason
 router.patch(
   '/pharmacies/:applicationId/reject',
   verifyToken,
@@ -57,7 +66,7 @@ router.patch(
   rejectPharmacy
 );
 
-// Retrieve pharmacy application documents using secure URLs
+// Retrieve pharmacy application documents securely
 router.get(
   '/pharmacies/:applicationId/documents',
   verifyToken,
