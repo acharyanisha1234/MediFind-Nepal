@@ -33,25 +33,28 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: ['patient', 'pharmacy', 'admin'],
-      default: 'patient',
-      required: true
+      default: 'patient'
     },
 
     status: {
       type: String,
       enum: ['active', 'pending', 'rejected', 'suspended'],
-      default: 'active',
-      required: true
+      default: 'active'
     },
 
-    // Password reset token (hashed before database storage)
+    // Used to invalidate previously issued JWT tokens
+    tokenVersion: {
+      type: Number,
+      default: 0
+    },
+
+    // Password reset token (hashed)
     resetPasswordToken: {
       type: String,
       default: null,
       select: false
     },
 
-    // Password reset token expiration time
     resetPasswordExpires: {
       type: Date,
       default: null,
