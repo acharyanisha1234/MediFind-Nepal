@@ -1,48 +1,47 @@
+
 const mongoose = require('mongoose');
 
-const pharmacyApplicationSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema(
   {
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: 'User',
-      required: true
-    },
-
-    pharmacyName: {
+    name: {
       type: String,
-      required: true,
-      trim: true
-    },
-
-    ownerName: {
-      type: String,
-      required: true,
+      required: [true, 'Name is required'],
       trim: true
     },
 
     email: {
       type: String,
-      required: true,
+      required: [true, 'Email is required'],
+      unique: true,
       lowercase: true,
       trim: true
     },
 
     phone: {
       type: String,
-      required: true,
-      trim: true
+      trim: true,
+      default: null
     },
 
-    address: {
+    password: {
       type: String,
-      required: true,
-      trim: true
+      required: [true, 'Password is required'],
+      minlength: 8,
+      select: false
     },
 
-    registrationNumber: {
+    role: {
       type: String,
-      required: true,
-      trim: true
+      enum: ['patient', 'pharmacy', 'admin'],
+      default: 'patient',
+      required: true
+    },
+
+    status: {
+      type: String,
+      enum: ['active', 'pending', 'rejected', 'suspended'],
+      default: 'active',
+      required: true
     }
   },
   {
@@ -50,9 +49,6 @@ const pharmacyApplicationSchema = new mongoose.Schema(
   }
 );
 
-const PharmacyApplication = mongoose.model(
-  'PharmacyApplication',
-  pharmacyApplicationSchema
-);
+const User = mongoose.model('User', userSchema);
 
-module.exports = PharmacyApplication;
+module.exports = User;
