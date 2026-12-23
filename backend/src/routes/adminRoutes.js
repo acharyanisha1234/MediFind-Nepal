@@ -6,7 +6,8 @@ const {
   approvePharmacy,
   rejectPharmacy,
   getPharmacyDocuments,
-  getAllPharmacyApplications
+  getAllPharmacyApplications,
+  getDashboardStatistics
 } = require('../controllers/adminController');
 
 const {
@@ -16,7 +17,7 @@ const {
 
 const router = express.Router();
 
-// Get all pharmacy applications
+// Get all pharmacy applications with status filter and pagination
 router.get(
   '/pharmacies',
   verifyToken,
@@ -24,7 +25,7 @@ router.get(
   getAllPharmacyApplications
 );
 
-// Get pending pharmacy applications
+// Get pending pharmacy applications only
 router.get(
   '/pharmacies/pending',
   verifyToken,
@@ -32,7 +33,15 @@ router.get(
   getPendingApplications
 );
 
-// Approve pharmacy application
+// Get admin dashboard statistics
+router.get(
+  '/dashboard/statistics',
+  verifyToken,
+  authorizeRoles('admin'),
+  getDashboardStatistics
+);
+
+// Approve a pending pharmacy application
 router.patch(
   '/pharmacies/:applicationId/approve',
   verifyToken,
@@ -40,7 +49,7 @@ router.patch(
   approvePharmacy
 );
 
-// Reject pharmacy application
+// Reject a pending pharmacy application with reason
 router.patch(
   '/pharmacies/:applicationId/reject',
   verifyToken,
@@ -48,7 +57,7 @@ router.patch(
   rejectPharmacy
 );
 
-// Get pharmacy application documents
+// Retrieve pharmacy application documents using secure URLs
 router.get(
   '/pharmacies/:applicationId/documents',
   verifyToken,

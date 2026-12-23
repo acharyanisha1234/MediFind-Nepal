@@ -390,3 +390,38 @@ exports.getAllPharmacyApplications = async (req, res) => {
   }
 };
 
+
+// Get admin dashboard statistics
+exports.getDashboardStatistics = async (req, res) => {
+  try {
+    const [
+      totalApplications,
+      pendingApplications,
+      approvedApplications,
+      rejectedApplications
+    ] = await Promise.all([
+      PharmacyApplication.countDocuments(),
+      PharmacyApplication.countDocuments({ status: 'pending' }),
+      PharmacyApplication.countDocuments({ status: 'approved' }),
+      PharmacyApplication.countDocuments({ status: 'rejected' })
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Dashboard statistics retrieved successfully',
+      data: {
+        totalApplications,
+        pendingApplications,
+        approvedApplications,
+        rejectedApplications
+      }
+    });
+  } catch (error) {
+    console.error('Get dashboard statistics error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve dashboard statistics'
+    });
+  }
+};
