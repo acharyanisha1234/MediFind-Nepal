@@ -1,8 +1,11 @@
+
 const express = require('express');
 
 const {
   register,
-  login
+  login,
+  getProfile,
+  updateProfile
 } = require('../controllers/authController');
 
 const {
@@ -28,19 +31,16 @@ router.post('/login', login);
 router.get(
   '/profile',
   verifyToken,
-  (req, res) => {
-    res.status(200).json({
-      success: true,
-      message: 'User profile retrieved successfully',
-      user: {
-        id: req.user.id,
-        name: req.user.name,
-        email: req.user.email,
-        role: req.user.role,
-        status: req.user.status
-      }
-    });
-  }
+  getProfile
+);
+
+// @route   PUT /api/auth/profile
+// @desc    Update authenticated user's profile
+// @access  Private
+router.put(
+  '/profile',
+  verifyToken,
+  updateProfile
 );
 
 // @route   GET /api/auth/patient
