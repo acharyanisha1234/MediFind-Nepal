@@ -5,11 +5,16 @@ const User = require('../models/User');
 const PharmacyApplication = require('../models/PharmacyApplication');
 
 const {
-  uploadFile
+  uploadFile,
+  deleteFile
 } = require('../services/fileStorageService');
 
 // Register a new pharmacy
 exports.registerPharmacy = async (req, res) => {
+  let createdUser = null;
+  let createdApplication = null;
+  const uploadedFiles = [];
+
   try {
     const {
       pharmacyName,
@@ -107,7 +112,7 @@ exports.registerPharmacy = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     // Create pharmacy user
-    const createdUser = await User.create({
+    createdUser = await User.create({
       name: ownerName.trim(),
       email: normalizedEmail,
       phone: phone.trim(),
@@ -117,7 +122,7 @@ exports.registerPharmacy = async (req, res) => {
     });
 
     // Create pharmacy application
-    const createdApplication = await PharmacyApplication.create({
+    createdApplication = await PharmacyApplication.create({
       user: createdUser._id,
       pharmacyName: pharmacyName.trim(),
       ownerName: ownerName.trim(),
@@ -156,12 +161,15 @@ exports.registerPharmacy = async (req, res) => {
         document.documentType
       );
 
+      uploadedFiles.push(uploadedDocument.storageKey);
+
       createdApplication.documents.push({
         documentType: document.documentType,
         ...uploadedDocument
       });
     }
 
+    // Save document metadata
     await createdApplication.save();
 
     return res.status(201).json({
@@ -177,6 +185,43 @@ exports.registerPharmacy = async (req, res) => {
 
   } catch (error) {
     console.error('Pharmacy registration error:', error);
+
+    // Delete uploaded S3 files if registration fails
+    for (const storageKey of uploadedFiles) {
+      try {
+        await deleteFile(storageKey);
+      } catch (cleanupError) {
+        console.error(
+          'S3 document cleanup failed:',
+          cleanupError.message
+        );
+      }
+    }
+
+    // Delete incomplete database records
+    try {
+      if (createdApplication) {
+        await PharmacyApplication.findByIdAndDelete(
+          createdApplication._id
+        );
+      }
+
+      if (createdUser) {
+        await User.findByIdAndDelete(createdUser._id);
+      }
+    } catch (cleanupError) {
+      console.error(
+        'Registration database cleanup failed:',
+        cleanupError.message
+      );
+    }
+
+    if (error.code === 11000) {
+      return res.status(409).json({
+        success: false,
+        message: 'This email or registration information is already in use.'
+      });
+    }
 
     return res.status(500).json({
       success: false,
