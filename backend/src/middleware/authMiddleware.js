@@ -1,10 +1,10 @@
 
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
-// Verify JWT token and authenticate user
-exports.verifyToken = (req, res, next) => {
+// Verify JWT token and check current account status
+exports.verifyToken = async (req, res, next) => {
   try {
-    // Check JWT secret configuration
     if (!process.env.JWT_SECRET) {
       console.error('JWT_SECRET is not configured');
 
@@ -14,7 +14,6 @@ exports.verifyToken = (req, res, next) => {
       });
     }
 
-    // Get authorization header
     const authHeader = req.headers.authorization;
 
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -24,7 +23,6 @@ exports.verifyToken = (req, res, next) => {
       });
     }
 
-    // Extract token
     const token = authHeader.split(' ')[1];
 
     if (!token) {
@@ -34,24 +32,45 @@ exports.verifyToken = (req, res, next) => {
       });
     }
 
-    // Verify JWT token
+    // Verify JWT
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET,
       { algorithms: ['HS256'] }
     );
 
-    // Attach authenticated user information
+    // Get latest user information from database
+    const user = await User.findById(decoded.id).select(
+      '_id name email role status'
+    );
+
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: 'User account not found'
+      });
+    }
+
+    // Check current account status
+    if (user.status !== 'active') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is not active'
+      });
+    }
+
+    // Attach current database information
     req.user = {
-      id: decoded.id,
-      email: decoded.email,
-      role: decoded.role
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      status: user.status
     };
 
     next();
 
   } catch (error) {
-    // Handle invalid or expired tokens
     if (
       error.name === 'TokenExpiredError' ||
       error.name === 'JsonWebTokenError' ||
@@ -75,8 +94,6 @@ exports.verifyToken = (req, res, next) => {
 // Authorize users based on their roles
 exports.authorizeRoles = (...allowedRoles) => {
   return (req, res, next) => {
-
-    // Check user authentication
     if (!req.user) {
       return res.status(401).json({
         success: false,
@@ -84,7 +101,6 @@ exports.authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    // Check user role permissions
     if (!allowedRoles.includes(req.user.role)) {
       return res.status(403).json({
         success: false,
