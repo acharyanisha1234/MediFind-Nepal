@@ -293,3 +293,100 @@ exports.getPharmacyDocuments = async (req, res) => {
     });
   }
 };
+
+
+// Get all pharmacy applications with status filter and pagination
+exports.getAllPharmacyApplications = async (req, res) => {
+  try {
+    const { status } = req.query;
+
+    // Pagination values
+    const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+    const limit = Math.min(
+      Math.max(parseInt(req.query.limit, 10) || 10, 1),
+      50
+    );
+
+    const skip = (page - 1) * limit;
+
+    // Allowed application statuses
+    const allowedStatuses = [
+      'pending',
+      'under_review',
+      'approved',
+      'rejected'
+    ];
+
+    // Validate status filter
+    if (status && !allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid application status filter'
+      });
+    }
+
+    // Build database filter
+    const filter = status ? { status } : {};
+
+    // Get total matching applications
+    const totalApplications = await PharmacyApplication.countDocuments(
+      filter
+    );
+
+    // Retrieve applications
+    const applications = await PharmacyApplication.find(filter)
+      .select(
+        'pharmacyName ownerName email phone address registrationNumber documents status rejectionReason reviewedBy reviewedAt createdAt'
+      )
+      .populate('reviewedBy', 'name email')
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .lean();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Pharmacy applications retrieved successfully',
+      pagination: {
+        currentPage: page,
+        limit,
+        totalApplications,
+        totalPages: Math.ceil(totalApplications / limit)
+      },
+      data: applications.map((application) => ({
+        id: application._id,
+        pharmacyName: application.pharmacyName,
+        ownerName: application.ownerName,
+        email: application.email,
+        phone: application.phone,
+        address: application.address,
+        registrationNumber: application.registrationNumber,
+        documents: application.documents.map((document) => ({
+          documentType: document.documentType,
+          originalName: document.originalName,
+          mimeType: document.mimeType,
+          size: document.size
+        })),
+        status: application.status,
+        rejectionReason: application.rejectionReason,
+        reviewedBy: application.reviewedBy
+          ? {
+              name: application.reviewedBy.name,
+              email: application.reviewedBy.email
+            }
+          : null,
+        reviewedAt: application.reviewedAt,
+        submittedAt: application.createdAt
+      }))
+    });
+
+  } catch (error) {
+    console.error('Get all pharmacy applications error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve pharmacy applications'
+    });
+  }
+};
+

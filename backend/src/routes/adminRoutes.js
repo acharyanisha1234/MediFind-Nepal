@@ -5,7 +5,8 @@ const {
   getPendingApplications,
   approvePharmacy,
   rejectPharmacy,
-  getPharmacyDocuments
+  getPharmacyDocuments,
+  getAllPharmacyApplications
 } = require('../controllers/adminController');
 
 const {
@@ -14,6 +15,14 @@ const {
 } = require('../middleware/authMiddleware');
 
 const router = express.Router();
+
+// Get all pharmacy applications
+router.get(
+  '/pharmacies',
+  verifyToken,
+  authorizeRoles('admin'),
+  getAllPharmacyApplications
+);
 
 // Get pending pharmacy applications
 router.get(
