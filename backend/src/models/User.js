@@ -42,6 +42,20 @@ const userSchema = new mongoose.Schema(
       enum: ['active', 'pending', 'rejected', 'suspended'],
       default: 'active',
       required: true
+    },
+
+    // Password reset token (hashed before database storage)
+    resetPasswordToken: {
+      type: String,
+      default: null,
+      select: false
+    },
+
+    // Password reset token expiration time
+    resetPasswordExpires: {
+      type: Date,
+      default: null,
+      select: false
     }
   },
   {
