@@ -5,7 +5,8 @@ const {
   register,
   login,
   getProfile,
-  updateProfile
+  updateProfile,
+  changePassword
 } = require('../controllers/authController');
 
 const {
@@ -41,6 +42,15 @@ router.put(
   '/profile',
   verifyToken,
   updateProfile
+);
+
+// @route   PATCH /api/auth/change-password
+// @desc    Change authenticated user's password
+// @access  Private
+router.patch(
+  '/change-password',
+  verifyToken,
+  changePassword
 );
 
 // @route   GET /api/auth/patient
