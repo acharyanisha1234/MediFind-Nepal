@@ -425,3 +425,51 @@ exports.getDashboardStatistics = async (req, res) => {
     });
   }
 };
+
+
+
+ // Mark pharmacy application as under review
+exports.markApplicationUnderReview = async (req, res) => {
+  try {
+    const { applicationId } = req.params;
+
+    // Find the pharmacy application
+    const application = await PharmacyApplication.findById(applicationId);
+
+    if (!application) {
+      return res.status(404).json({
+        success: false,
+        message: 'Pharmacy application not found'
+      });
+    }
+
+    // Only pending applications can be moved to under review
+    if (application.status !== 'pending') {
+      return res.status(409).json({
+        success: false,
+        message: 'Only pending applications can be marked as under review'
+      });
+    }
+
+    // Update application status
+    application.status = 'under_review';
+
+    await application.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Pharmacy application marked as under review successfully',
+      data: {
+        applicationId: application._id,
+        applicationStatus: application.status
+      }
+    });
+  } catch (error) {
+    console.error('Mark application under review error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to update pharmacy application status'
+    });
+  }
+};
