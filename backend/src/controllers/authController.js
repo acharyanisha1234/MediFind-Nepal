@@ -16,7 +16,8 @@ const signToken = (user) => {
     {
       id: user._id,
       email: user.email,
-      role: user.role
+      role: user.role,
+      tokenVersion: user.tokenVersion || 0
     },
     process.env.JWT_SECRET,
     {
@@ -94,7 +95,8 @@ exports.register = async (req, res) => {
       phone: phone ? String(phone).trim() : null,
       password: hashedPassword,
       role: 'patient',
-      status: 'active'
+      status: 'active',
+      tokenVersion: 0
     });
 
     const token = signToken(user);
@@ -402,6 +404,10 @@ exports.changePassword = async (req, res) => {
     }
 
     user.password = await bcrypt.hash(newPassword, 12);
+
+    // Invalidate all previously issued tokens
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
+
     await user.save();
 
     return res.status(200).json({
@@ -539,16 +545,32 @@ exports.forgotPassword = async (req, res) => {
     });
   }
 };
+
 // Reset password using email token
 exports.resetPassword = async (req, res) => {
   try {
     const { token } = req.params;
     const { newPassword, confirmPassword } = req.body;
 
-    if (!token || !newPassword || !confirmPassword) {
+    if (
+      !token ||
+      !newPassword ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Token, new password and confirm password are required'
+      });
+    }
+
+    if (
+      typeof token !== 'string' ||
+      typeof newPassword !== 'string' ||
+      typeof confirmPassword !== 'string'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid input format'
       });
     }
 
@@ -585,8 +607,12 @@ exports.resetPassword = async (req, res) => {
 
     user.password = await bcrypt.hash(newPassword, 12);
 
+    // Clear reset token after successful password reset
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
+
+    // Invalidate all previously issued tokens
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
 
@@ -594,8 +620,9 @@ exports.resetPassword = async (req, res) => {
       success: true,
       message: 'Password has been reset successfully. Please log in.'
     });
+
   } catch (error) {
-    console.error('Reset password error:', error);
+    console.error('Reset password error:', error.message);
 
     return res.status(500).json({
       success: false,
