@@ -239,3 +239,103 @@ exports.login = async (req, res) => {
     });
   }
 };
+// Get authenticated user's profile
+exports.getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select(
+      'name email phone role status createdAt'
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile retrieved successfully',
+      user
+    });
+
+  } catch (error) {
+    console.error('Get profile error:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while retrieving profile'
+    });
+  }
+};
+
+// Update authenticated user's profile
+exports.updateProfile = async (req, res) => {
+  try {
+    const { name, phone } = req.body;
+
+    const updates = {};
+
+    if (name !== undefined) {
+      if (typeof name !== 'string' || !name.trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid name'
+        });
+      }
+
+      updates.name = name.trim();
+    }
+
+    if (phone !== undefined) {
+      if (
+        phone !== null &&
+        typeof phone !== 'string'
+      ) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid phone number format'
+        });
+      }
+
+      updates.phone = phone ? phone.trim() : null;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide at least one field to update'
+      });
+    }
+
+    const user = await User.findByIdAndUpdate(
+      req.user.id,
+      { $set: updates },
+      {
+        new: true,
+        runValidators: true
+      }
+    ).select('name email phone role status createdAt');
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully',
+      user
+    });
+
+  } catch (error) {
+    console.error('Update profile error:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while updating profile'
+    });
+  }
+};
