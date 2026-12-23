@@ -1,74 +1,77 @@
 
-require('dotenv').config();
-
 const express = require('express');
 const cors = require('cors');
-const helmet = require('helmet');
+const dotenv = require('dotenv');
 const morgan = require('morgan');
 
 const connectDB = require('./src/config/db');
+
+// Routes
 const authRoutes = require('./src/routes/authRoutes');
 const pharmacyRoutes = require('./src/routes/pharmacyRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 
+dotenv.config();
+
 const app = express();
 
-// Security middleware
-app.use(helmet());
+// Connect to MongoDB
+connectDB();
 
-// CORS configuration
+// Middleware
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:5173',
   credentials: true
 }));
 
-// Request logging
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
 
-// Body parsing middleware
-app.use(express.json({ limit: '10mb' }));
-app.use(express.urlencoded({ extended: true }));
-
-// Health check route
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: 'MediFind Nepal API is running',
-    environment: process.env.NODE_ENV
-  });
-});
-
-// API routes
+// API Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/pharmacy', pharmacyRoutes);
 app.use('/api/admin', adminRoutes);
 
-// Handle undefined routes
-app.use((req, res) => {
+// Health check
+app.get('/', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'MediFind Nepal API is running'
+  });
+});
+
+// API 404 handler
+app.use('/api', (req, res) => {
   res.status(404).json({
     success: false,
     message: 'API route not found'
   });
 });
 
-// Start server after database connection
+// Global error handler
+app.use((err, req, res, next) => {
+  console.error('Server error:', err.message);
+
+  if (res.headersSent) {
+    return next(err);
+  }
+
+  res.status(err.status || 500).json({
+    success: false,
+    message: err.status
+      ? err.message
+      : 'Internal server error'
+  });
+});
+
+// Start server
 const PORT = process.env.PORT || 5000;
 
-const startServer = async () => {
-  try {
-    await connectDB();
-
-    app.listen(PORT, () => {
-      console.log(`MediFind Nepal server running on port ${PORT}`);
-      console.log(`Environment: ${process.env.NODE_ENV}`);
-    });
-
-  } catch (error) {
-    console.error('Server startup failed:', error.message);
-    process.exit(1);
-  }
-};
-
-startServer();
+app.listen(PORT, () => {
+  console.log(`MediFind Nepal server running on port ${PORT}`);
+  console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+});
