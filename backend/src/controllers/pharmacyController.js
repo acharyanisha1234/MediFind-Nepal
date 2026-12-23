@@ -4,6 +4,10 @@ const bcrypt = require('bcrypt');
 const User = require('../models/User');
 const PharmacyApplication = require('../models/PharmacyApplication');
 
+const {
+  uploadFile
+} = require('../services/fileStorageService');
+
 // Register a new pharmacy
 exports.registerPharmacy = async (req, res) => {
   try {
@@ -61,10 +65,12 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Validate required documents
+    // Required documents
     const pharmacyLicense = req.files?.pharmacyLicense?.[0];
     const pharmacistCertificate =
       req.files?.pharmacistCertificate?.[0];
+
+    const ownerIdentity = req.files?.ownerIdentity?.[0];
 
     if (!pharmacyLicense || !pharmacistCertificate) {
       return res.status(400).json({
@@ -73,9 +79,100 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    return res.status(501).json({
-      success: false,
-      message: 'Pharmacy registration is not fully implemented yet.'
+    // Check existing email
+    const existingUser = await User.findOne({
+      email: normalizedEmail
+    });
+
+    if (existingUser) {
+      return res.status(409).json({
+        success: false,
+        message: 'An account with this email already exists.'
+      });
+    }
+
+    // Check existing registration number
+    const existingApplication = await PharmacyApplication.findOne({
+      registrationNumber: registrationNumber.trim()
+    });
+
+    if (existingApplication) {
+      return res.status(409).json({
+        success: false,
+        message: 'This pharmacy registration number is already submitted.'
+      });
+    }
+
+    // Hash password
+    const hashedPassword = await bcrypt.hash(password, 12);
+
+    // Create pharmacy user
+    const createdUser = await User.create({
+      name: ownerName.trim(),
+      email: normalizedEmail,
+      phone: phone.trim(),
+      password: hashedPassword,
+      role: 'pharmacy',
+      status: 'pending'
+    });
+
+    // Create pharmacy application
+    const createdApplication = await PharmacyApplication.create({
+      user: createdUser._id,
+      pharmacyName: pharmacyName.trim(),
+      ownerName: ownerName.trim(),
+      email: normalizedEmail,
+      phone: phone.trim(),
+      address: address.trim(),
+      registrationNumber: registrationNumber.trim(),
+      documents: [],
+      status: 'pending'
+    });
+
+    // Prepare documents
+    const documentsToUpload = [
+      {
+        file: pharmacyLicense,
+        documentType: 'pharmacy_license'
+      },
+      {
+        file: pharmacistCertificate,
+        documentType: 'pharmacist_certificate'
+      }
+    ];
+
+    if (ownerIdentity) {
+      documentsToUpload.push({
+        file: ownerIdentity,
+        documentType: 'owner_identity'
+      });
+    }
+
+    // Upload documents to AWS S3
+    for (const document of documentsToUpload) {
+      const uploadedDocument = await uploadFile(
+        document.file,
+        createdApplication._id,
+        document.documentType
+      );
+
+      createdApplication.documents.push({
+        documentType: document.documentType,
+        ...uploadedDocument
+      });
+    }
+
+    await createdApplication.save();
+
+    return res.status(201).json({
+      success: true,
+      message: 'Pharmacy registration submitted successfully. Please wait for admin verification.',
+      data: {
+        applicationId: createdApplication._id,
+        pharmacyName: createdApplication.pharmacyName,
+        email: createdApplication.email,
+        status: createdApplication.status
+      }
     });
 
   } catch (error) {
@@ -83,7 +180,7 @@ exports.registerPharmacy = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: 'Unable to submit pharmacy registration.'
+      message: 'Unable to submit pharmacy registration. Please try again.'
     });
   }
 };
