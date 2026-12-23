@@ -9,6 +9,7 @@ const morgan = require('morgan');
 const connectDB = require('./src/config/db');
 const authRoutes = require('./src/routes/authRoutes');
 const pharmacyRoutes = require('./src/routes/pharmacyRoutes');
+const adminRoutes = require('./src/routes/adminRoutes');
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.get('/api/health', (req, res) => {
 // API routes
 app.use('/api/auth', authRoutes);
 app.use('/api/pharmacy', pharmacyRoutes);
+app.use('/api/admin', adminRoutes);
 
 // Handle undefined routes
 app.use((req, res) => {
