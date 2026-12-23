@@ -6,7 +6,9 @@ const {
   login,
   getProfile,
   updateProfile,
-  changePassword
+  changePassword,
+  forgotPassword,
+  resetPassword
 } = require('../controllers/authController');
 
 const {
@@ -51,6 +53,22 @@ router.patch(
   '/change-password',
   verifyToken,
   changePassword
+);
+
+// @route   POST /api/auth/forgot-password
+// @desc    Send password reset email
+// @access  Public
+router.post(
+  '/forgot-password',
+  forgotPassword
+);
+
+// @route   PATCH /api/auth/reset-password/:token
+// @desc    Reset password using email token
+// @access  Public
+router.patch(
+  '/reset-password/:token',
+  resetPassword
 );
 
 // @route   GET /api/auth/patient
