@@ -1,4 +1,3 @@
-
 const express = require('express');
 
 const {
@@ -24,7 +23,7 @@ router.post('/register', register);
 router.post('/login', login);
 
 // @route   GET /api/auth/profile
-// @desc    Get authenticated user's profile information
+// @desc    Get authenticated user's profile
 // @access  Private
 router.get(
   '/profile',
@@ -35,8 +34,10 @@ router.get(
       message: 'User profile retrieved successfully',
       user: {
         id: req.user.id,
+        name: req.user.name,
         email: req.user.email,
-        role: req.user.role
+        role: req.user.role,
+        status: req.user.status
       }
     });
   }
@@ -53,6 +54,36 @@ router.get(
     res.status(200).json({
       success: true,
       message: 'Patient access granted'
+    });
+  }
+);
+
+// @route   GET /api/auth/pharmacy
+// @desc    Access pharmacy-only route
+// @access  Private - Pharmacy
+router.get(
+  '/pharmacy',
+  verifyToken,
+  authorizeRoles('pharmacy'),
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Pharmacy access granted'
+    });
+  }
+);
+
+// @route   GET /api/auth/admin
+// @desc    Access admin-only route
+// @access  Private - Admin
+router.get(
+  '/admin',
+  verifyToken,
+  authorizeRoles('admin'),
+  (req, res) => {
+    res.status(200).json({
+      success: true,
+      message: 'Admin access granted'
     });
   }
 );
