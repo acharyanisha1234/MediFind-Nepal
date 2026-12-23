@@ -12,14 +12,72 @@ const s3 = new S3Client({
 });
 
 const BUCKET_NAME = process.env.AWS_S3_BUCKET;
+const MAX_FILE_SIZE = 5 * 1024 * 1024;
 
-// Upload document to AWS S3
+const ALLOWED_TYPES = {
+  'application/pdf': {
+    extension: 'pdf',
+    signature: (buffer) =>
+      buffer.subarray(0, 5).toString() === '%PDF-'
+  },
+
+  'image/jpeg': {
+    extension: 'jpg',
+    signature: (buffer) =>
+      buffer[0] === 0xff &&
+      buffer[1] === 0xd8 &&
+      buffer[2] === 0xff
+  },
+
+  'image/png': {
+    extension: 'png',
+    signature: (buffer) =>
+      buffer.subarray(0, 8).equals(
+        Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])
+      )
+  }
+};
+
+// Validate uploaded document
+const validateFile = (file) => {
+  if (!file || !file.buffer) {
+    throw new Error('Document file is required');
+  }
+
+  if (file.size > MAX_FILE_SIZE) {
+    throw new Error('File size must not exceed 5 MB');
+  }
+
+  const fileType = ALLOWED_TYPES[file.mimetype];
+
+  if (!fileType) {
+    throw new Error('Only PDF, JPG, JPEG and PNG files are allowed');
+  }
+
+  if (!fileType.signature(file.buffer)) {
+    throw new Error('File content does not match its file type');
+  }
+
+  return fileType;
+};
+
+// Upload validated document to S3
 exports.uploadFile = async (file, applicationId, documentType) => {
+  if (!BUCKET_NAME) {
+    throw new Error('AWS_S3_BUCKET is not configured');
+  }
+
+  if (!applicationId || !documentType) {
+    throw new Error('Application ID and document type are required');
+  }
+
+  const fileType = validateFile(file);
+
   const storageKey = [
     'pharmacy-applications',
     applicationId.toString(),
     documentType,
-    `${crypto.randomUUID()}${path.extname(file.originalname)}`
+    `${crypto.randomUUID()}.${fileType.extension}`
   ].join('/');
 
   await s3.send(
@@ -27,12 +85,13 @@ exports.uploadFile = async (file, applicationId, documentType) => {
       Bucket: BUCKET_NAME,
       Key: storageKey,
       Body: file.buffer,
-      ContentType: file.mimetype
+      ContentType: file.mimetype,
+      ContentLength: file.size
     })
   );
 
   return {
-    originalName: path.basename(file.originalname),
+    originalName: path.basename(file.originalname.replace(/\\/g, '/')),
     storageKey,
     mimeType: file.mimetype,
     size: file.size
