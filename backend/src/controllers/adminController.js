@@ -1,4 +1,8 @@
+
+const mongoose = require('mongoose');
+
 const PharmacyApplication = require('../models/PharmacyApplication');
+const User = require('../models/User');
 
 // Get all pending pharmacy applications
 exports.getPendingApplications = async (req, res) => {
@@ -41,5 +45,197 @@ exports.getPendingApplications = async (req, res) => {
       success: false,
       message: 'Failed to retrieve pending pharmacy applications'
     });
+  }
+};
+
+// Approve pharmacy application
+exports.approvePharmacy = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    let result = null;
+
+    await session.withTransaction(async () => {
+      const application = await PharmacyApplication.findById(
+        req.params.applicationId
+      ).session(session);
+
+      if (!application) {
+        result = 'not_found';
+        return;
+      }
+
+      if (application.status !== 'pending') {
+        result = 'already_reviewed';
+        return;
+      }
+
+      const userUpdate = await User.updateOne(
+        {
+          _id: application.user,
+          role: 'pharmacy',
+          status: 'pending'
+        },
+        {
+          $set: { status: 'active' }
+        },
+        { session }
+      );
+
+      if (userUpdate.matchedCount !== 1) {
+        result = 'user_not_pending';
+        return;
+      }
+
+      application.status = 'approved';
+      application.rejectionReason = null;
+      application.reviewedBy = req.user.id;
+      application.reviewedAt = new Date();
+
+      await application.save({ session });
+
+      result = 'approved';
+    });
+
+    if (result === 'not_found') {
+      return res.status(404).json({
+        success: false,
+        message: 'Pharmacy application not found'
+      });
+    }
+
+    if (result === 'already_reviewed' || result === 'user_not_pending') {
+      return res.status(409).json({
+        success: false,
+        message: 'This pharmacy application cannot be approved because it has already been reviewed or its account is not pending'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Pharmacy application approved successfully',
+      data: {
+        applicationId: req.params.applicationId,
+        applicationStatus: 'approved',
+        accountStatus: 'active'
+      }
+    });
+
+  } catch (error) {
+    console.error('Approve pharmacy error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to approve pharmacy application'
+    });
+
+  } finally {
+    await session.endSession();
+  }
+};
+
+// Reject pharmacy application
+exports.rejectPharmacy = async (req, res) => {
+  const session = await mongoose.startSession();
+
+  try {
+    const { rejectionReason } = req.body;
+
+    if (
+      typeof rejectionReason !== 'string' ||
+      !rejectionReason.trim()
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rejection reason is required'
+      });
+    }
+
+    if (rejectionReason.trim().length > 500) {
+      return res.status(400).json({
+        success: false,
+        message: 'Rejection reason cannot exceed 500 characters'
+      });
+    }
+
+    let result = null;
+
+    await session.withTransaction(async () => {
+      const application = await PharmacyApplication.findById(
+        req.params.applicationId
+      ).session(session);
+
+      if (!application) {
+        result = 'not_found';
+        return;
+      }
+
+      if (application.status !== 'pending') {
+        result = 'already_reviewed';
+        return;
+      }
+
+      const userUpdate = await User.updateOne(
+        {
+          _id: application.user,
+          role: 'pharmacy',
+          status: 'pending'
+        },
+        {
+          $set: { status: 'rejected' }
+        },
+        { session }
+      );
+
+      if (userUpdate.matchedCount !== 1) {
+        result = 'user_not_pending';
+        return;
+      }
+
+      application.status = 'rejected';
+      application.rejectionReason = rejectionReason.trim();
+      application.reviewedBy = req.user.id;
+      application.reviewedAt = new Date();
+
+      await application.save({ session });
+
+      result = 'rejected';
+    });
+
+    if (result === 'not_found') {
+      return res.status(404).json({
+        success: false,
+        message: 'Pharmacy application not found'
+      });
+    }
+
+    if (result === 'already_reviewed' || result === 'user_not_pending') {
+      return res.status(409).json({
+        success: false,
+        message: 'This pharmacy application cannot be rejected because it has already been reviewed or its account is not pending'
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Pharmacy application rejected successfully',
+      data: {
+        applicationId: req.params.applicationId,
+        applicationStatus: 'rejected',
+        accountStatus: 'rejected',
+        rejectionReason: rejectionReason.trim()
+      }
+    });
+
+  } catch (error) {
+    console.error('Reject pharmacy error:', error);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to reject pharmacy application'
+    });
+
+  } finally {
+    await session.endSession();
   }
 };
