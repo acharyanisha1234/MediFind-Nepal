@@ -2,6 +2,9 @@
 const User = require('../models/User');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
+const crypto = require('crypto');
+
+const { sendEmail } = require('../services/emailService');
 
 // Generate JWT token
 const signToken = (user) => {
@@ -28,7 +31,6 @@ exports.register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    // Required field validation
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
@@ -36,7 +38,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Input type validation
     if (
       typeof name !== 'string' ||
       typeof email !== 'string' ||
@@ -58,7 +59,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(cleanEmail)) {
@@ -68,7 +68,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Password validation
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
@@ -76,7 +75,6 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Check existing email
     const existingUser = await User.findOne({
       email: cleanEmail
     });
@@ -88,10 +86,8 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Hash password
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create patient account
     const user = await User.create({
       name: cleanName,
       email: cleanEmail,
@@ -139,7 +135,6 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Required field validation
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -159,7 +154,6 @@ exports.login = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Retrieve password because select:false is set in User model
     const user = await User.findOne({
       email: cleanEmail
     }).select('+password');
@@ -171,7 +165,6 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Compare password
     const isMatch = await bcrypt.compare(
       password,
       user.password
@@ -184,7 +177,6 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Check account status
     if (user.status === 'pending') {
       return res.status(403).json({
         success: false,
@@ -213,7 +205,6 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Generate token
     const token = signToken(user);
 
     return res.status(200).json({
@@ -239,6 +230,7 @@ exports.login = async (req, res) => {
     });
   }
 };
+
 // Get authenticated user's profile
 exports.getProfile = async (req, res) => {
   try {
@@ -343,9 +335,12 @@ exports.updateProfile = async (req, res) => {
 // Change authenticated user's password
 exports.changePassword = async (req, res) => {
   try {
-    const { currentPassword, newPassword, confirmPassword } = req.body;
+    const {
+      currentPassword,
+      newPassword,
+      confirmPassword
+    } = req.body;
 
-    // Validate required fields
     if (!currentPassword || !newPassword || !confirmPassword) {
       return res.status(400).json({
         success: false,
@@ -353,7 +348,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Validate password types
     if (
       typeof currentPassword !== 'string' ||
       typeof newPassword !== 'string' ||
@@ -365,7 +359,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Check new password length
     if (newPassword.length < 8) {
       return res.status(400).json({
         success: false,
@@ -373,7 +366,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Check password confirmation
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         success: false,
@@ -381,7 +373,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Prevent using the current password again
     if (currentPassword === newPassword) {
       return res.status(400).json({
         success: false,
@@ -389,7 +380,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Retrieve current user with password
     const user = await User.findById(req.user.id).select('+password');
 
     if (!user) {
@@ -399,7 +389,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Verify current password
     const isMatch = await bcrypt.compare(
       currentPassword,
       user.password
@@ -412,7 +401,6 @@ exports.changePassword = async (req, res) => {
       });
     }
 
-    // Hash and save new password
     user.password = await bcrypt.hash(newPassword, 12);
     await user.save();
 
@@ -427,6 +415,127 @@ exports.changePassword = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Server error while changing password'
+    });
+  }
+};
+
+// Forgot password - Send password reset email
+exports.forgotPassword = async (req, res) => {
+  try {
+    const { email } = req.body;
+
+    if (!email || typeof email !== 'string') {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address'
+      });
+    }
+
+    const cleanEmail = email.trim().toLowerCase();
+
+    const successMessage =
+      'If an account exists with this email, a password reset link will be sent.';
+
+    const user = await User.findOne({
+      email: cleanEmail
+    });
+
+    // Do not reveal whether an email is registered
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: successMessage
+      });
+    }
+
+    // Generate secure random token
+    const resetToken = crypto.randomBytes(32).toString('hex');
+
+    // Hash token before storing in database
+    const hashedToken = crypto
+      .createHash('sha256')
+      .update(resetToken)
+      .digest('hex');
+
+    // Set token expiration to 15 minutes
+    user.resetPasswordToken = hashedToken;
+    user.resetPasswordExpires = new Date(
+      Date.now() + 15 * 60 * 1000
+    );
+
+    await user.save({ validateBeforeSave: false });
+
+    const clientUrl = process.env.CLIENT_URL;
+
+    if (!clientUrl) {
+      throw new Error('CLIENT_URL is not configured');
+    }
+
+    const resetUrl =
+      `${clientUrl.replace(/\/$/, '')}/reset-password/${resetToken}`;
+
+    try {
+      await sendEmail({
+        to: user.email,
+        subject: 'MediFind Nepal - Password Reset Request',
+        html: `
+          <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+            <h2>Password Reset Request</h2>
+
+            <p>Hello ${user.name},</p>
+
+            <p>
+              We received a request to reset your
+              MediFind Nepal account password.
+            </p>
+
+            <p>Click the button below to reset your password:</p>
+
+            <a href="${resetUrl}"
+               style="display:inline-block;
+               padding:12px 20px;
+               background-color:#2563eb;
+               color:#ffffff;
+               text-decoration:none;
+               border-radius:5px;">
+              Reset Password
+            </a>
+
+            <p>This link will expire in 15 minutes.</p>
+
+            <p>
+              If you did not request this password reset,
+              you can safely ignore this email.
+            </p>
+
+            <p>
+              Regards,<br />
+              MediFind Nepal Team
+            </p>
+          </div>
+        `
+      });
+
+    } catch (emailError) {
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+
+      await user.save({ validateBeforeSave: false });
+
+      throw emailError;
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: successMessage
+    });
+
+  } catch (error) {
+    console.error('Forgot password error:', error.message);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Unable to process password reset request'
     });
   }
 };
