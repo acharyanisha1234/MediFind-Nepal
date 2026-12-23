@@ -17,7 +17,8 @@ const signToken = (user) => {
     },
     process.env.JWT_SECRET,
     {
-      expiresIn: process.env.JWT_EXPIRES_IN || '7d'
+      expiresIn: process.env.JWT_EXPIRES_IN || '7d',
+      algorithm: 'HS256'
     }
   );
 };
@@ -27,7 +28,7 @@ exports.register = async (req, res) => {
   try {
     const { name, email, password, phone } = req.body;
 
-    // Validate required fields
+    // Required field validation
     if (!name || !email || !password) {
       return res.status(400).json({
         success: false,
@@ -35,13 +36,11 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Validate input types
+    // Input type validation
     if (
       typeof name !== 'string' ||
       typeof email !== 'string' ||
-      typeof password !== 'string' ||
-      (phone !== undefined && phone !== null &&
-        typeof phone !== 'string')
+      typeof password !== 'string'
     ) {
       return res.status(400).json({
         success: false,
@@ -59,7 +58,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Validate email
+    // Email validation
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(cleanEmail)) {
@@ -69,11 +68,11 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Validate password
-    if (password.length < 6) {
+    // Password validation
+    if (password.length < 8) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 6 characters'
+        message: 'Password must be at least 8 characters'
       });
     }
 
@@ -96,28 +95,30 @@ exports.register = async (req, res) => {
     const user = await User.create({
       name: cleanName,
       email: cleanEmail,
-      phone: phone ? phone.trim() || null : null,
+      phone: phone ? String(phone).trim() : null,
       password: hashedPassword,
-      role: 'patient'
+      role: 'patient',
+      status: 'active'
     });
 
     const token = signToken(user);
 
     return res.status(201).json({
       success: true,
-      message: 'Registration successful',
+      message: 'Patient registration successful',
       token,
       user: {
         id: user._id,
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        status: user.status
       }
     });
 
   } catch (error) {
-    console.error('Registration error:', error.message);
+    console.error('Patient registration error:', error.message);
 
     if (error.code === 11000) {
       return res.status(409).json({
@@ -128,7 +129,7 @@ exports.register = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: 'Server error'
+      message: 'Server error during registration'
     });
   }
 };
@@ -138,7 +139,7 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    // Validate required fields
+    // Required field validation
     if (!email || !password) {
       return res.status(400).json({
         success: false,
@@ -158,14 +159,7 @@ exports.login = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail) {
-      return res.status(400).json({
-        success: false,
-        message: 'Email cannot be empty'
-      });
-    }
-
-    // Retrieve password for comparison
+    // Retrieve password because select:false is set in User model
     const user = await User.findOne({
       email: cleanEmail
     }).select('+password');
@@ -177,7 +171,7 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Compare passwords
+    // Compare password
     const isMatch = await bcrypt.compare(
       password,
       user.password
@@ -190,6 +184,36 @@ exports.login = async (req, res) => {
       });
     }
 
+    // Check account status
+    if (user.status === 'pending') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is pending approval'
+      });
+    }
+
+    if (user.status === 'rejected') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account registration has been rejected'
+      });
+    }
+
+    if (user.status === 'suspended') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account has been suspended'
+      });
+    }
+
+    if (user.status !== 'active') {
+      return res.status(403).json({
+        success: false,
+        message: 'Your account is not active'
+      });
+    }
+
+    // Generate token
     const token = signToken(user);
 
     return res.status(200).json({
@@ -201,7 +225,8 @@ exports.login = async (req, res) => {
         name: user.name,
         email: user.email,
         phone: user.phone,
-        role: user.role
+        role: user.role,
+        status: user.status
       }
     });
 
@@ -210,7 +235,7 @@ exports.login = async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: 'Server error'
+      message: 'Server error during login'
     });
   }
 };
