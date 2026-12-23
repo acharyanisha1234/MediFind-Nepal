@@ -1,47 +1,107 @@
 
 const mongoose = require('mongoose');
 
-const userSchema = new mongoose.Schema(
+const pharmacyApplicationSchema = new mongoose.Schema(
   {
-    name: {
+    user: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: true,
+      unique: true
+    },
+
+    pharmacyName: {
       type: String,
-      required: [true, 'Name is required'],
+      required: true,
+      trim: true
+    },
+
+    ownerName: {
+      type: String,
+      required: true,
       trim: true
     },
 
     email: {
       type: String,
-      required: [true, 'Email is required'],
-      unique: true,
+      required: true,
       lowercase: true,
       trim: true
     },
 
     phone: {
       type: String,
-      trim: true,
-      default: null
+      required: true,
+      trim: true
     },
 
-    password: {
+    address: {
       type: String,
-      required: [true, 'Password is required'],
-      minlength: 8,
-      select: false
+      required: true,
+      trim: true
     },
 
-    role: {
+    registrationNumber: {
       type: String,
-      enum: ['patient', 'pharmacy', 'admin'],
-      default: 'patient',
-      required: true
+      required: true,
+      trim: true
     },
+
+    documents: [
+      {
+        documentType: {
+          type: String,
+          enum: [
+            'pharmacy_license',
+            'pharmacist_certificate',
+            'owner_identity'
+          ],
+          required: true
+        },
+
+        originalName: {
+          type: String,
+          required: true
+        },
+
+        storageKey: {
+          type: String,
+          required: true
+        },
+
+        mimeType: {
+          type: String,
+          required: true
+        },
+
+        size: {
+          type: Number,
+          required: true
+        }
+      }
+    ],
 
     status: {
       type: String,
-      enum: ['active', 'pending', 'rejected', 'suspended'],
-      default: 'active',
+      enum: ['pending', 'under_review', 'approved', 'rejected'],
+      default: 'pending',
       required: true
+    },
+
+    rejectionReason: {
+      type: String,
+      default: null
+    },
+
+    reviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      default: null
+    },
+
+    reviewedAt: {
+      type: Date,
+      default: null
     }
   },
   {
@@ -49,6 +109,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-const User = mongoose.model('User', userSchema);
+const PharmacyApplication = mongoose.model(
+  'PharmacyApplication',
+  pharmacyApplicationSchema
+);
 
-module.exports = User;
+module.exports = PharmacyApplication;
