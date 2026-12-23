@@ -41,7 +41,7 @@ exports.verifyToken = async (req, res, next) => {
 
     // Get latest user information from database
     const user = await User.findById(decoded.id).select(
-      '_id name email role status'
+      '_id name email role status tokenVersion'
     );
 
     if (!user) {
@@ -56,6 +56,17 @@ exports.verifyToken = async (req, res, next) => {
       return res.status(403).json({
         success: false,
         message: 'Your account is not active'
+      });
+    }
+
+    // Check token version
+    if (
+      decoded.tokenVersion === undefined ||
+      decoded.tokenVersion !== (user.tokenVersion || 0)
+    ) {
+      return res.status(401).json({
+        success: false,
+        message: 'Session expired. Please log in again.'
       });
     }
 
