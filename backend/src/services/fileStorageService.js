@@ -1,9 +1,12 @@
 
 const {
   S3Client,
-  PutObjectCommand
+  PutObjectCommand,
+  GetObjectCommand,
+  DeleteObjectCommand
 } = require('@aws-sdk/client-s3');
 
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const crypto = require('crypto');
 const path = require('path');
 
@@ -61,7 +64,7 @@ const validateFile = (file) => {
   return fileType;
 };
 
-// Upload validated document to S3
+// Upload document to private S3 bucket
 exports.uploadFile = async (file, applicationId, documentType) => {
   if (!BUCKET_NAME) {
     throw new Error('AWS_S3_BUCKET is not configured');
@@ -96,4 +99,44 @@ exports.uploadFile = async (file, applicationId, documentType) => {
     mimeType: file.mimetype,
     size: file.size
   };
+};
+
+// Generate temporary private document URL
+exports.getPrivateFileUrl = async (storageKey) => {
+  if (!BUCKET_NAME) {
+    throw new Error('AWS_S3_BUCKET is not configured');
+  }
+
+  if (!storageKey) {
+    throw new Error('Document storage key is required');
+  }
+
+  const command = new GetObjectCommand({
+    Bucket: BUCKET_NAME,
+    Key: storageKey
+  });
+
+  return getSignedUrl(s3, command, {
+    expiresIn: 300
+  });
+};
+
+// Delete document from S3
+exports.deleteFile = async (storageKey) => {
+  if (!BUCKET_NAME) {
+    throw new Error('AWS_S3_BUCKET is not configured');
+  }
+
+  if (!storageKey) {
+    throw new Error('Document storage key is required');
+  }
+
+  await s3.send(
+    new DeleteObjectCommand({
+      Bucket: BUCKET_NAME,
+      Key: storageKey
+    })
+  );
+
+  return true;
 };
