@@ -103,6 +103,42 @@ const Home = () => {
     with pharmacy medicine availability.
   </p>
 </section>
+
+{/* Footer Section */}
+<footer
+  id="contact"
+  className="bg-teal-900 px-6 py-10 text-center text-white md:px-12"
+>
+  <h3 className="mb-3 text-2xl font-bold">
+    MediFind Nepal
+  </h3>
+
+  <p className="mx-auto max-w-xl text-sm leading-7 text-teal-100">
+    Making prescription medicine discovery easier by connecting
+    patients with pharmacy availability across Nepal.
+  </p>
+
+  <div className="mt-6 flex justify-center gap-6 text-sm">
+    <Link to="/" className="hover:text-teal-200">
+      Home
+    </Link>
+
+    <a href="#about" className="hover:text-teal-200">
+      About
+    </a>
+
+    <a href="#contact" className="hover:text-teal-200">
+      Contact
+    </a>
+  </div>
+
+  <div className="mt-8 border-t border-teal-700 pt-5">
+    <p className="text-xs text-teal-200">
+      © {new Date().getFullYear()} MediFind Nepal. All rights reserved.
+    </p>
+  </div>
+</footer>
+
     </div>
   );
 };
