@@ -76,5 +76,22 @@ useEffect(() => {
 
   fetchApplication();
 }, [applicationId, token, navigate]);
+const documentResponse = await fetch(
+  `${API_BASE_URL}/admin/pharmacies/${applicationId}/documents`,
+  {
+    headers: {
+      Authorization: `Bearer ${token}`
+    }
+  }
+);
 
+const documentResult = await documentResponse.json();
+
+if (!documentResponse.ok) {
+  throw new Error(
+    documentResult.message || 'Unable to load pharmacy documents.'
+  );
+}
+
+setDocuments(documentResult.data?.documents || []);
 export default PharmacyApplicationReview;
