@@ -7,6 +7,38 @@ const {
   getPrivateFileUrl
 } = require('../services/fileStorageService');
 
+// Calculate application response deadline.
+// Existing applications without responseDeadline use createdAt + 24 hours.
+const getApplicationDeadline = (application) => {
+  if (application.responseDeadline) {
+    return application.responseDeadline;
+  }
+
+  return new Date(
+    new Date(application.createdAt).getTime() + 24 * 60 * 60 * 1000
+  );
+};
+
+// Get response deadline information
+const getDeadlineInfo = (application) => {
+  const deadline = getApplicationDeadline(application);
+  const now = new Date();
+
+  const isActive = ['pending', 'under_review'].includes(
+    application.status
+  );
+
+  const remainingTime = deadline.getTime() - now.getTime();
+
+  return {
+    responseDeadline: deadline,
+    isOverdue: isActive && remainingTime < 0,
+    remainingTimeMs: isActive
+      ? Math.max(remainingTime, 0)
+      : null
+  };
+};
+
 // Get all pending pharmacy applications
 exports.getPendingApplications = async (req, res) => {
   try {
@@ -14,9 +46,10 @@ exports.getPendingApplications = async (req, res) => {
       status: 'pending'
     })
       .select(
-        'pharmacyName ownerName email phone address registrationNumber documents status createdAt'
+        'pharmacyName ownerName email phone address registrationNumber documents status createdAt responseDeadline'
       )
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     return res.status(200).json({
       success: true,
@@ -37,7 +70,8 @@ exports.getPendingApplications = async (req, res) => {
           size: document.size
         })),
         status: application.status,
-        submittedAt: application.createdAt
+        submittedAt: application.createdAt,
+        ...getDeadlineInfo(application)
       }))
     });
 
@@ -67,6 +101,8 @@ exports.approvePharmacy = async (req, res) => {
     }
 
     let result = null;
+    let responseTime = null;
+    let responseDeadline = null;
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
@@ -78,7 +114,6 @@ exports.approvePharmacy = async (req, res) => {
         return;
       }
 
-      // Allow pending and under-review applications
       if (!['pending', 'under_review'].includes(application.status)) {
         result = 'already_reviewed';
         return;
@@ -101,12 +136,17 @@ exports.approvePharmacy = async (req, res) => {
         return;
       }
 
+      const reviewedAt = new Date();
+
       application.status = 'approved';
       application.rejectionReason = null;
       application.reviewedBy = req.user.id;
-      application.reviewedAt = new Date();
+      application.reviewedAt = reviewedAt;
 
       await application.save({ session });
+
+      responseTime = reviewedAt;
+      responseDeadline = getApplicationDeadline(application);
 
       result = 'approved';
     });
@@ -131,7 +171,11 @@ exports.approvePharmacy = async (req, res) => {
       data: {
         applicationId,
         applicationStatus: 'approved',
-        accountStatus: 'active'
+        accountStatus: 'active',
+        reviewedAt: responseTime,
+        responseDeadline,
+        responseWithinDeadline:
+          responseTime.getTime() <= responseDeadline.getTime()
       }
     });
 
@@ -182,6 +226,8 @@ exports.rejectPharmacy = async (req, res) => {
     }
 
     let result = null;
+    let responseTime = null;
+    let responseDeadline = null;
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
@@ -193,7 +239,6 @@ exports.rejectPharmacy = async (req, res) => {
         return;
       }
 
-      // Allow pending and under-review applications
       if (!['pending', 'under_review'].includes(application.status)) {
         result = 'already_reviewed';
         return;
@@ -216,12 +261,17 @@ exports.rejectPharmacy = async (req, res) => {
         return;
       }
 
+      const reviewedAt = new Date();
+
       application.status = 'rejected';
       application.rejectionReason = rejectionReason.trim();
       application.reviewedBy = req.user.id;
-      application.reviewedAt = new Date();
+      application.reviewedAt = reviewedAt;
 
       await application.save({ session });
+
+      responseTime = reviewedAt;
+      responseDeadline = getApplicationDeadline(application);
 
       result = 'rejected';
     });
@@ -247,7 +297,11 @@ exports.rejectPharmacy = async (req, res) => {
         applicationId,
         applicationStatus: 'rejected',
         accountStatus: 'rejected',
-        rejectionReason: rejectionReason.trim()
+        rejectionReason: rejectionReason.trim(),
+        reviewedAt: responseTime,
+        responseDeadline,
+        responseWithinDeadline:
+          responseTime.getTime() <= responseDeadline.getTime()
       }
     });
 
@@ -357,7 +411,7 @@ exports.getAllPharmacyApplications = async (req, res) => {
 
     const applications = await PharmacyApplication.find(filter)
       .select(
-        'pharmacyName ownerName email phone address registrationNumber documents status rejectionReason reviewedBy reviewedAt createdAt'
+        'pharmacyName ownerName email phone address registrationNumber documents status rejectionReason reviewedBy reviewedAt createdAt responseDeadline'
       )
       .populate('reviewedBy', 'name email')
       .sort({ createdAt: -1 })
@@ -397,7 +451,8 @@ exports.getAllPharmacyApplications = async (req, res) => {
             }
           : null,
         reviewedAt: application.reviewedAt,
-        submittedAt: application.createdAt
+        submittedAt: application.createdAt,
+        ...getDeadlineInfo(application)
       }))
     });
 
@@ -415,18 +470,35 @@ exports.getAllPharmacyApplications = async (req, res) => {
 // Get admin dashboard statistics
 exports.getDashboardStatistics = async (req, res) => {
   try {
+    const now = new Date();
+    const twentyFourHoursAgo = new Date(
+      now.getTime() - 24 * 60 * 60 * 1000
+    );
+
     const [
       totalApplications,
       pendingApplications,
       underReviewApplications,
       approvedApplications,
-      rejectedApplications
+      rejectedApplications,
+      overdueApplications
     ] = await Promise.all([
       PharmacyApplication.countDocuments(),
       PharmacyApplication.countDocuments({ status: 'pending' }),
       PharmacyApplication.countDocuments({ status: 'under_review' }),
       PharmacyApplication.countDocuments({ status: 'approved' }),
-      PharmacyApplication.countDocuments({ status: 'rejected' })
+      PharmacyApplication.countDocuments({ status: 'rejected' }),
+
+      PharmacyApplication.countDocuments({
+        status: { $in: ['pending', 'under_review'] },
+        $or: [
+          { responseDeadline: { $lt: now } },
+          {
+            responseDeadline: { $exists: false },
+            createdAt: { $lt: twentyFourHoursAgo }
+          }
+        ]
+      })
     ]);
 
     return res.status(200).json({
@@ -437,7 +509,8 @@ exports.getDashboardStatistics = async (req, res) => {
         pendingApplications,
         underReviewApplications,
         approvedApplications,
-        rejectedApplications
+        rejectedApplications,
+        overdueApplications
       }
     });
 
@@ -481,8 +554,9 @@ exports.markApplicationUnderReview = async (req, res) => {
     }
 
     application.status = 'under_review';
-    application.reviewedBy = req.user.id;
-    application.reviewedAt = new Date();
+
+    // This is not the final response.
+    // reviewedAt and reviewedBy are set when the application is approved or rejected.
 
     await application.save();
 
@@ -491,7 +565,8 @@ exports.markApplicationUnderReview = async (req, res) => {
       message: 'Pharmacy application marked as under review successfully',
       data: {
         applicationId: application._id,
-        applicationStatus: application.status
+        applicationStatus: application.status,
+        ...getDeadlineInfo(application)
       }
     });
 

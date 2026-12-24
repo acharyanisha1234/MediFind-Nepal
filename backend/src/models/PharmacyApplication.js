@@ -88,6 +88,13 @@ const pharmacyApplicationSchema = new mongoose.Schema(
       required: true
     },
 
+    // Admin response deadline: 24 hours after application creation
+    responseDeadline: {
+      type: Date,
+      default: () => new Date(Date.now() + 24 * 60 * 60 * 1000),
+      required: true
+    },
+
     rejectionReason: {
       type: String,
       default: null

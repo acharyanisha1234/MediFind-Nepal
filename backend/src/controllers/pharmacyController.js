@@ -9,6 +9,11 @@ const {
   deleteFile
 } = require('../services/fileStorageService');
 
+const {
+  sendPharmacyApplicationReceived,
+  sendAdminNewApplicationNotification
+} = require('../services/emailService');
+
 // Register a new pharmacy
 exports.registerPharmacy = async (req, res) => {
   let createdUser = null;
@@ -172,14 +177,71 @@ exports.registerPharmacy = async (req, res) => {
     // Save document metadata
     await createdApplication.save();
 
+    // Send email notifications without failing registration
+    try {
+      const responseDeadline =
+        createdApplication.responseDeadline;
+
+      // Get all existing admin accounts
+      const admins = await User.find({
+        role: 'admin'
+      })
+        .select('email')
+        .lean();
+
+      const emailTasks = [
+        // Confirmation email to pharmacy
+        sendPharmacyApplicationReceived({
+          to: normalizedEmail,
+          ownerName: createdApplication.ownerName,
+          pharmacyName: createdApplication.pharmacyName,
+          applicationId: createdApplication._id.toString(),
+          responseDeadline
+        }),
+
+        // Notification emails to admins
+        ...admins
+          .filter((admin) => admin.email)
+          .map((admin) =>
+            sendAdminNewApplicationNotification({
+              to: admin.email,
+              ownerName: createdApplication.ownerName,
+              pharmacyName: createdApplication.pharmacyName,
+              email: normalizedEmail,
+              applicationId: createdApplication._id.toString(),
+              responseDeadline
+            })
+          )
+      ];
+
+      const emailResults = await Promise.allSettled(emailTasks);
+
+      emailResults.forEach((result, index) => {
+        if (result.status === 'rejected') {
+          console.error(
+            `Pharmacy registration email ${index + 1} failed:`,
+            result.reason
+          );
+        }
+      });
+
+    } catch (emailError) {
+      console.error(
+        'Pharmacy registration notification error:',
+        emailError
+      );
+    }
+
     return res.status(201).json({
       success: true,
-      message: 'Pharmacy registration submitted successfully. Please wait for admin verification.',
+      message: 'Pharmacy registration submitted successfully. Our admin team aims to provide a response within 24 hours.',
       data: {
         applicationId: createdApplication._id,
         pharmacyName: createdApplication.pharmacyName,
         email: createdApplication.email,
-        status: createdApplication.status
+        status: createdApplication.status,
+        submittedAt: createdApplication.createdAt,
+        responseDeadline: createdApplication.responseDeadline
       }
     });
 
