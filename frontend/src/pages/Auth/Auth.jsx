@@ -7,6 +7,7 @@ const Auth = ({ mode = 'login' }) => {
 
   const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(false);
+  const [selectedRole, setSelectedRole] = useState('');
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F4FAF8] px-4 py-10">
@@ -36,23 +37,21 @@ const Auth = ({ mode = 'login' }) => {
           </p>
         </div>
 
+        {/* Login Form */}
         {isLogin && (
           <form className="space-y-5">
-            {/* Email */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Email Address
               </label>
-
               <input
                 type="email"
                 placeholder="Enter your email"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-[#0B6E5B] focus:ring-2 focus:ring-[#0B6E5B]/10"
+                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
                 required
               />
             </div>
 
-            {/* Password */}
             <div>
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Password
@@ -62,21 +61,20 @@ const Auth = ({ mode = 'login' }) => {
                 <input
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-16 text-sm outline-none transition focus:border-[#0B6E5B] focus:ring-2 focus:ring-[#0B6E5B]/10"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-16 text-sm outline-none focus:border-[#0B6E5B]"
                   required
                 />
 
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-[#0B6E5B] hover:underline"
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-[#0B6E5B]"
                 >
                   {showPassword ? 'Hide' : 'Show'}
                 </button>
               </div>
             </div>
 
-            {/* Remember me and Forgot password */}
             <div className="flex items-center justify-between gap-3 text-sm">
               <label className="flex cursor-pointer items-center gap-2 text-gray-600">
                 <input
@@ -96,17 +94,75 @@ const Auth = ({ mode = 'login' }) => {
               </Link>
             </div>
 
-            {/* Login Button */}
             <button
               type="submit"
-              className="w-full rounded-lg bg-[#0B6E5B] py-3 font-semibold text-white transition hover:bg-[#095747]"
+              className="w-full rounded-lg bg-[#0B6E5B] py-3 font-semibold text-white hover:bg-[#095747]"
             >
               Login
             </button>
           </form>
         )}
 
-        {/* Register/Login Link */}
+        {/* Registration Role Selection */}
+        {!isLogin && (
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-gray-700">
+              Select your account type
+            </h2>
+
+            <button
+              type="button"
+              onClick={() => setSelectedRole('patient')}
+              className={`w-full rounded-xl border p-5 text-left transition ${
+                selectedRole === 'patient'
+                  ? 'border-[#0B6E5B] bg-[#F0FAF7]'
+                  : 'border-gray-200 hover:border-[#0B6E5B]'
+              }`}
+            >
+              <h3 className="font-semibold text-[#0F2E3D]">
+                Patient
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                Create an account to find medicines and compare pharmacies.
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedRole('pharmacy')}
+              className={`w-full rounded-xl border p-5 text-left transition ${
+                selectedRole === 'pharmacy'
+                  ? 'border-[#0B6E5B] bg-[#F0FAF7]'
+                  : 'border-gray-200 hover:border-[#0B6E5B]'
+              }`}
+            >
+              <h3 className="font-semibold text-[#0F2E3D]">
+                Pharmacy / Pharmacist
+              </h3>
+              <p className="mt-1 text-sm text-gray-500">
+                Register your pharmacy for verification and platform access.
+              </p>
+            </button>
+
+            {selectedRole && (
+              <div className="rounded-lg bg-[#F0FAF7] p-3 text-sm text-[#0B6E5B]">
+                {selectedRole === 'patient'
+                  ? 'Patient account selected.'
+                  : 'Pharmacy account selected. Your application will require admin verification.'}
+              </div>
+            )}
+
+            <button
+              type="button"
+              disabled={!selectedRole}
+              className="w-full rounded-lg bg-[#0B6E5B] py-3 font-semibold text-white transition hover:bg-[#095747] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Continue
+            </button>
+          </div>
+        )}
+
+        {/* Login/Register Link */}
         <div className="mt-6 text-center text-sm text-gray-600">
           {isLogin ? "Don't have an account? " : 'Already have an account? '}
 
@@ -118,7 +174,6 @@ const Auth = ({ mode = 'login' }) => {
           </Link>
         </div>
 
-        {/* Back to Home */}
         <div className="mt-6 text-center">
           <Link
             to="/"
