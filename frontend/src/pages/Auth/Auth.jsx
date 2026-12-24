@@ -18,12 +18,46 @@ const Auth = ({ mode = 'login' }) => {
     confirmPassword: ''
   });
 
+  const [pharmacyData, setPharmacyData] = useState({
+    ownerName: '',
+    pharmacyName: '',
+    email: '',
+    phone: '',
+    address: '',
+    registrationNumber: '',
+    password: '',
+    confirmPassword: ''
+  });
+
+  const [documents, setDocuments] = useState({
+    pharmacyLicense: null,
+    pharmacistCertificate: null,
+    ownerIdentity: null
+  });
+
   const handlePatientChange = (e) => {
     setPatientData({
       ...patientData,
       [e.target.name]: e.target.value
     });
   };
+
+  const handlePharmacyChange = (e) => {
+    setPharmacyData({
+      ...pharmacyData,
+      [e.target.name]: e.target.value
+    });
+  };
+
+  const handleDocumentChange = (e) => {
+    setDocuments({
+      ...documents,
+      [e.target.name]: e.target.files[0]
+    });
+  };
+
+  const inputClass =
+    'w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]';
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F4FAF8] px-4 py-10">
@@ -61,7 +95,7 @@ const Auth = ({ mode = 'login' }) => {
               <input
                 type="email"
                 placeholder="Enter your email"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
+                className={inputClass}
                 required
               />
             </div>
@@ -70,13 +104,15 @@ const Auth = ({ mode = 'login' }) => {
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Password
               </label>
+
               <div className="relative">
                 <input
                   type={showPassword ? 'text' : 'password'}
                   placeholder="Enter your password"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-16 text-sm outline-none focus:border-[#0B6E5B]"
+                  className={`${inputClass} pr-16`}
                   required
                 />
+
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
@@ -115,7 +151,7 @@ const Auth = ({ mode = 'login' }) => {
           </form>
         )}
 
-        {/* Registration */}
+        {/* Role Selection */}
         {!isLogin && !showRegistrationForm && (
           <div className="space-y-4">
             <h2 className="text-sm font-semibold text-gray-700">
@@ -165,96 +201,69 @@ const Auth = ({ mode = 'login' }) => {
           </div>
         )}
 
-        {/* Patient Registration Form */}
+        {/* Patient Registration */}
         {!isLogin && showRegistrationForm && selectedRole === 'patient' && (
           <form className="space-y-4">
-            <div className="mb-2">
-              <button
-                type="button"
-                onClick={() => setShowRegistrationForm(false)}
-                className="text-sm font-medium text-[#0B6E5B] hover:underline"
-              >
-                ← Back to account selection
-              </button>
+            <button
+              type="button"
+              onClick={() => setShowRegistrationForm(false)}
+              className="text-sm font-medium text-[#0B6E5B]"
+            >
+              ← Back to account selection
+            </button>
 
-              <h2 className="mt-3 text-lg font-semibold text-[#0F2E3D]">
-                Patient Registration
-              </h2>
-            </div>
+            <h2 className="text-lg font-semibold text-[#0F2E3D]">
+              Patient Registration
+            </h2>
 
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Full Name
-              </label>
-              <input
-                type="text"
-                name="name"
-                value={patientData.name}
-                onChange={handlePatientChange}
-                placeholder="Enter your full name"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
-                required
-              />
-            </div>
+            <input
+              type="text"
+              name="name"
+              value={patientData.name}
+              onChange={handlePatientChange}
+              placeholder="Full Name"
+              className={inputClass}
+              required
+            />
 
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Email Address
-              </label>
-              <input
-                type="email"
-                name="email"
-                value={patientData.email}
-                onChange={handlePatientChange}
-                placeholder="Enter your email"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
-                required
-              />
-            </div>
+            <input
+              type="email"
+              name="email"
+              value={patientData.email}
+              onChange={handlePatientChange}
+              placeholder="Email Address"
+              className={inputClass}
+              required
+            />
 
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Phone Number (Optional)
-              </label>
-              <input
-                type="tel"
-                name="phone"
-                value={patientData.phone}
-                onChange={handlePatientChange}
-                placeholder="Enter your phone number"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
-              />
-            </div>
+            <input
+              type="tel"
+              name="phone"
+              value={patientData.phone}
+              onChange={handlePatientChange}
+              placeholder="Phone Number (Optional)"
+              className={inputClass}
+            />
 
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Password
-              </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name="password"
-                value={patientData.password}
-                onChange={handlePatientChange}
-                placeholder="Create a password"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
-                required
-              />
-            </div>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              value={patientData.password}
+              onChange={handlePatientChange}
+              placeholder="Password"
+              className={inputClass}
+              required
+            />
 
-            <div>
-              <label className="mb-2 block text-sm font-medium text-gray-700">
-                Confirm Password
-              </label>
-              <input
-                type={showPassword ? 'text' : 'password'}
-                name="confirmPassword"
-                value={patientData.confirmPassword}
-                onChange={handlePatientChange}
-                placeholder="Confirm your password"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-[#0B6E5B]"
-                required
-              />
-            </div>
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="confirmPassword"
+              value={patientData.confirmPassword}
+              onChange={handlePatientChange}
+              placeholder="Confirm Password"
+              className={inputClass}
+              required
+            />
 
             <label className="flex items-center gap-2 text-sm text-gray-600">
               <input
@@ -275,20 +284,169 @@ const Auth = ({ mode = 'login' }) => {
           </form>
         )}
 
+        {/* Pharmacy Registration */}
         {!isLogin && showRegistrationForm && selectedRole === 'pharmacy' && (
-          <div className="space-y-4">
+          <form className="space-y-4">
             <button
               type="button"
               onClick={() => setShowRegistrationForm(false)}
-              className="text-sm font-medium text-[#0B6E5B] hover:underline"
+              className="text-sm font-medium text-[#0B6E5B]"
             >
               ← Back to account selection
             </button>
 
-            <p className="text-sm text-gray-600">
-              Pharmacy registration form will be available in the next step.
+            <h2 className="text-lg font-semibold text-[#0F2E3D]">
+              Pharmacy Registration
+            </h2>
+
+            <p className="text-sm text-gray-500">
+              Enter your pharmacy details and upload the required documents.
             </p>
-          </div>
+
+            <input
+              type="text"
+              name="ownerName"
+              value={pharmacyData.ownerName}
+              onChange={handlePharmacyChange}
+              placeholder="Pharmacist / Owner Name"
+              className={inputClass}
+              required
+            />
+
+            <input
+              type="text"
+              name="pharmacyName"
+              value={pharmacyData.pharmacyName}
+              onChange={handlePharmacyChange}
+              placeholder="Pharmacy Name"
+              className={inputClass}
+              required
+            />
+
+            <input
+              type="email"
+              name="email"
+              value={pharmacyData.email}
+              onChange={handlePharmacyChange}
+              placeholder="Email Address"
+              className={inputClass}
+              required
+            />
+
+            <input
+              type="tel"
+              name="phone"
+              value={pharmacyData.phone}
+              onChange={handlePharmacyChange}
+              placeholder="Phone Number"
+              className={inputClass}
+              required
+            />
+
+            <textarea
+              name="address"
+              value={pharmacyData.address}
+              onChange={handlePharmacyChange}
+              placeholder="Pharmacy Address"
+              className={inputClass}
+              rows="3"
+              required
+            />
+
+            <input
+              type="text"
+              name="registrationNumber"
+              value={pharmacyData.registrationNumber}
+              onChange={handlePharmacyChange}
+              placeholder="Pharmacy Registration Number"
+              className={inputClass}
+              required
+            />
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Pharmacy License
+              </label>
+              <input
+                type="file"
+                name="pharmacyLicense"
+                onChange={handleDocumentChange}
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="w-full rounded-lg border border-gray-300 p-2 text-sm"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Pharmacist Certificate
+              </label>
+              <input
+                type="file"
+                name="pharmacistCertificate"
+                onChange={handleDocumentChange}
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="w-full rounded-lg border border-gray-300 p-2 text-sm"
+                required
+              />
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Owner Identity Document
+              </label>
+              <input
+                type="file"
+                name="ownerIdentity"
+                onChange={handleDocumentChange}
+                accept=".pdf,.jpg,.jpeg,.png"
+                className="w-full rounded-lg border border-gray-300 p-2 text-sm"
+                required
+              />
+            </div>
+
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="password"
+              value={pharmacyData.password}
+              onChange={handlePharmacyChange}
+              placeholder="Create Password"
+              className={inputClass}
+              required
+            />
+
+            <input
+              type={showPassword ? 'text' : 'password'}
+              name="confirmPassword"
+              value={pharmacyData.confirmPassword}
+              onChange={handlePharmacyChange}
+              placeholder="Confirm Password"
+              className={inputClass}
+              required
+            />
+
+            <label className="flex items-center gap-2 text-sm text-gray-600">
+              <input
+                type="checkbox"
+                checked={showPassword}
+                onChange={(e) => setShowPassword(e.target.checked)}
+                className="h-4 w-4 accent-[#0B6E5B]"
+              />
+              Show passwords
+            </label>
+
+            <div className="rounded-lg bg-[#F0FAF7] p-3 text-sm text-[#0B6E5B]">
+              Your pharmacy application will remain pending until an
+              administrator verifies and approves your documents.
+            </div>
+
+            <button
+              type="submit"
+              className="w-full rounded-lg bg-[#0B6E5B] py-3 font-semibold text-white hover:bg-[#095747]"
+            >
+              Submit Pharmacy Application
+            </button>
+          </form>
         )}
 
         <div className="mt-6 text-center text-sm text-gray-600">
