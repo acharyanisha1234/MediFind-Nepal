@@ -11,6 +11,11 @@ const authRoutes = require('./src/routes/authRoutes');
 const pharmacyRoutes = require('./src/routes/pharmacyRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 
+// Pharmacy application deadline scheduler
+const {
+  startApplicationDeadlineScheduler
+} = require('./src/services/applicationDeadlineScheduler');
+
 dotenv.config();
 
 const app = express();
@@ -74,4 +79,7 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`MediFind Nepal server running on port ${PORT}`);
   console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+
+  // Start pharmacy application deadline scheduler
+  startApplicationDeadlineScheduler();
 });
