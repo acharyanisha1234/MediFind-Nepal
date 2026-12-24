@@ -123,7 +123,78 @@ const Home = () => {
           </div>
         </div>
       </section>
+      {/* ==================== 4. HOW MEDIFIND WORKS (THE PATIENT JOURNEY) ==================== */}
+      <section className="bg-white px-6 py-20 md:px-12">
+        <div className="mx-auto max-w-7xl">
+          <div className="mb-12 text-center">
+            <p className="mb-2 text-xs font-bold tracking-wider text-[#0B6E5B] uppercase">The Patient Journey</p>
+            <h2 className="mb-3 text-3xl font-bold text-[#0F2E3D] md:text-4xl">How MediFind Works</h2>
+            <p className="text-gray-600">Five clear steps from a prescription image to a pharmacy reservation.</p>
+          </div>
 
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
+            {/* Step 01 */}
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:shadow-md">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /><polyline points="17 8 12 3 7 8" /><line x1="12" y1="3" x2="12" y2="15" /></svg>
+                </div>
+                <span className="text-xs font-bold text-[#0B6E5B]">01</span>
+              </div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">Upload Prescription</h3>
+              <p className="text-xs leading-relaxed text-gray-600">Add a clear image of your prescription to get started.</p>
+            </div>
+
+            {/* Step 02 */}
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:shadow-md">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><path d="M4 7V4h16v3" /><path d="M9 20h6" /><path d="M12 4v16" /></svg>
+                </div>
+                <span className="text-xs font-bold text-[#0B6E5B]">02</span>
+              </div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">Review Extracted Details</h3>
+              <p className="text-xs leading-relaxed text-gray-600">Check the medicine names, strengths and quantities.</p>
+            </div>
+
+            {/* Step 03 */}
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:shadow-md">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="M9 12l2 2 4-4" /></svg>
+                </div>
+                <span className="text-xs font-bold text-[#0B6E5B]">03</span>
+              </div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">Pharmacist Verification</h3>
+              <p className="text-xs leading-relaxed text-gray-600">Send unclear entries for a qualified pharmacist's review.</p>
+            </div>
+
+            {/* Step 04 */}
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:shadow-md">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                </div>
+                <span className="text-xs font-bold text-[#0B6E5B]">04</span>
+              </div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">Find & Compare</h3>
+              <p className="text-xs leading-relaxed text-gray-600">Compare listed prices and stock across pharmacies.</p>
+            </div>
+
+            {/* Step 05 */}
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:shadow-md">
+              <div className="mb-4 flex items-center justify-between">
+                <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="h-5 w-5"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" /><line x1="3" y1="6" x2="21" y2="6" /><path d="M16 10a4 4 0 0 1-8 0" /></svg>
+                </div>
+                <span className="text-xs font-bold text-[#0B6E5B]">05</span>
+              </div>
+              <h3 className="mb-2 text-sm font-bold text-gray-900">Request a Reservation</h3>
+              <p className="text-xs leading-relaxed text-gray-600">Send a request and track its status before collection.</p>
+            </div>
+          </div>
+        </div>
+      </section>
       {/* ==================== 3. BOTTOM TRUST BAR ==================== */}
       <div className="border-b border-gray-100 bg-white px-6 py-6 md:px-12">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-8 text-xs font-medium text-gray-600 md:justify-between">
