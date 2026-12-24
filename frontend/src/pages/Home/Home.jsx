@@ -50,6 +50,59 @@ const Home = () => {
 
       </nav>
 
+{/* Hero Section */}
+<section className="mx-auto flex max-w-7xl flex-col items-center gap-12 px-6 py-20 md:flex-row md:px-12 md:py-28">
+
+  <div className="flex-1">
+    <p className="mb-4 font-semibold tracking-wide text-teal-700">
+      YOUR SMART MEDICINE FINDER
+    </p>
+
+    <h1 className="mb-6 text-4xl font-bold leading-tight text-gray-900 md:text-5xl">
+      Find Your Medicines
+      <span className="text-teal-700"> Easily </span>
+      Across Nepal
+    </h1>
+
+    <p className="mb-8 max-w-xl text-lg leading-8 text-gray-600">
+      MediFind Nepal helps patients discover prescribed medicines,
+      compare pharmacy availability and find relevant medicine
+      information in one place.
+    </p>
+
+    <Link
+      to="/login"
+      className="inline-block rounded-lg bg-teal-700 px-7 py-3 font-semibold text-white transition hover:bg-teal-800"
+    >
+      Get Started
+    </Link>
+  </div>
+
+  <div className="flex-1">
+    <img
+      src="https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=900"
+      alt="Medicines and healthcare"
+      className="w-full rounded-2xl object-cover shadow-lg"
+      loading="eager"
+    />
+  </div>
+
+</section>
+{/* About Section */}
+<section
+  id="about"
+  className="bg-gray-50 px-6 py-20 text-center md:px-12"
+>
+  <h2 className="mb-5 text-3xl font-bold text-gray-900">
+    About MediFind Nepal
+  </h2>
+
+  <p className="mx-auto max-w-3xl leading-8 text-gray-600">
+    MediFind Nepal is a web-based platform designed to make
+    prescription medicine discovery easier by connecting patients
+    with pharmacy medicine availability.
+  </p>
+</section>
     </div>
   );
 };
