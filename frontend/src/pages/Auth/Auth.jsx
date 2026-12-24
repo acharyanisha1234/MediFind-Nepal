@@ -1,8 +1,12 @@
 
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 const Auth = ({ mode = 'login' }) => {
   const isLogin = mode === 'login';
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [rememberMe, setRememberMe] = useState(false);
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[#F4FAF8] px-4 py-10">
@@ -39,6 +43,7 @@ const Auth = ({ mode = 'login' }) => {
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Email Address
               </label>
+
               <input
                 type="email"
                 placeholder="Enter your email"
@@ -52,19 +57,32 @@ const Auth = ({ mode = 'login' }) => {
               <label className="mb-2 block text-sm font-medium text-gray-700">
                 Password
               </label>
-              <input
-                type="password"
-                placeholder="Enter your password"
-                className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none transition focus:border-[#0B6E5B] focus:ring-2 focus:ring-[#0B6E5B]/10"
-                required
-              />
+
+              <div className="relative">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  placeholder="Enter your password"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 pr-16 text-sm outline-none transition focus:border-[#0B6E5B] focus:ring-2 focus:ring-[#0B6E5B]/10"
+                  required
+                />
+
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium text-[#0B6E5B] hover:underline"
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
             </div>
 
             {/* Remember me and Forgot password */}
             <div className="flex items-center justify-between gap-3 text-sm">
-              <label className="flex items-center gap-2 text-gray-600">
+              <label className="flex cursor-pointer items-center gap-2 text-gray-600">
                 <input
                   type="checkbox"
+                  checked={rememberMe}
+                  onChange={(e) => setRememberMe(e.target.checked)}
                   className="h-4 w-4 accent-[#0B6E5B]"
                 />
                 Remember me
