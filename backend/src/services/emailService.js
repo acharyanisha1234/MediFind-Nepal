@@ -27,24 +27,35 @@ const escapeHtml = (value = '') => {
   });
 };
 
+// Format Nepal date and time
+const formatNepalDate = (date) => {
+  return new Date(date).toLocaleString('en-GB', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Kathmandu'
+  }) + ' (Nepal Time)';
+};
+
 // Common email layout
 const emailLayout = (title, content) => {
   return `
-    <div style="font-family: Arial, sans-serif; background:#f4faf8; padding:30px;">
-      <div style="max-width:600px; margin:auto; background:#ffffff; border-radius:10px; overflow:hidden;">
-        <div style="background:#0B6E5B; padding:22px; text-align:center;">
-          <h2 style="color:#ffffff; margin:0;">MediFind Nepal</h2>
+    <div style="font-family:Arial,sans-serif;background:#f4faf8;padding:30px;">
+      <div style="max-width:600px;margin:auto;background:#ffffff;border-radius:10px;overflow:hidden;">
+
+        <div style="background:#0B6E5B;padding:22px;text-align:center;">
+          <h2 style="color:#ffffff;margin:0;">MediFind Nepal</h2>
         </div>
 
-        <div style="padding:30px; color:#333333;">
+        <div style="padding:30px;color:#333333;">
           <h2 style="color:#0F2E3D;">${title}</h2>
           ${content}
         </div>
 
-        <div style="padding:18px; text-align:center; background:#f4f7f6; color:#777777; font-size:12px;">
+        <div style="padding:18px;text-align:center;background:#f4f7f6;color:#777777;font-size:12px;">
           This is an automated email from MediFind Nepal.
           Please do not reply directly to this email.
         </div>
+
       </div>
     </div>
   `;
@@ -71,7 +82,7 @@ const sendEmail = async ({ to, subject, html }) => {
   });
 };
 
-// 1. Send confirmation email to pharmacy
+// 1. Pharmacy application received
 const sendPharmacyApplicationReceived = async ({
   to,
   ownerName,
@@ -93,22 +104,18 @@ const sendPharmacyApplicationReceived = async ({
     <p><strong>Current Status:</strong> Pending</p>
 
     <p>
-      Our admin team aims to review your application and provide a
-      response within 24 hours of submission.
+      Our admin team aims to review your application
+      within 24 hours of submission.
     </p>
 
     <p>
       <strong>Expected response deadline:</strong>
-      ${new Date(responseDeadline).toLocaleString('en-GB', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Kathmandu'
-      })} (Nepal Time)
+      ${formatNepalDate(responseDeadline)}
     </p>
 
     <p>
-      You will receive another email when your application is approved
-      or rejected.
+      You will receive another email when your application
+      is approved or rejected.
     </p>
 
     <p>Thank you for choosing MediFind Nepal.</p>
@@ -130,26 +137,68 @@ const sendAdminNewApplicationNotification = async ({
   applicationId,
   responseDeadline
 }) => {
+  const frontendUrl = process.env.FRONTEND_URL;
+
+  if (!frontendUrl) {
+    throw new Error('FRONTEND_URL is not configured in backend .env');
+  }
+
+  const reviewUrl =
+    `${frontendUrl.replace(/\/$/, '')}/admin/pharmacy-applications/${encodeURIComponent(applicationId)}`;
+
   const content = `
     <p>Hello Admin,</p>
 
-    <p>A new pharmacy registration application has been submitted.</p>
-
-    <p><strong>Pharmacy:</strong> ${escapeHtml(pharmacyName)}</p>
-    <p><strong>Owner:</strong> ${escapeHtml(ownerName)}</p>
-    <p><strong>Email:</strong> ${escapeHtml(email)}</p>
-    <p><strong>Application ID:</strong> ${escapeHtml(applicationId)}</p>
-
     <p>
-      <strong>Response deadline:</strong>
-      ${new Date(responseDeadline).toLocaleString('en-GB', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Kathmandu'
-      })} (Nepal Time)
+      A new pharmacy registration application has been submitted.
     </p>
 
-    <p>Please review the application within 24 hours.</p>
+    <div style="background:#f4f7f6;padding:18px;border-radius:8px;margin:20px 0;">
+
+      <p><strong>Pharmacy:</strong> ${escapeHtml(pharmacyName)}</p>
+
+      <p><strong>Owner:</strong> ${escapeHtml(ownerName)}</p>
+
+      <p><strong>Email:</strong> ${escapeHtml(email)}</p>
+
+      <p><strong>Application ID:</strong> ${escapeHtml(applicationId)}</p>
+
+      <p>
+        <strong>Response deadline:</strong>
+        ${formatNepalDate(responseDeadline)}
+      </p>
+
+    </div>
+
+    <p>
+      Please review the pharmacy details and submitted documents
+      before making an approval decision.
+    </p>
+
+    <div style="text-align:center;margin:30px 0;">
+
+      <a
+        href="${escapeHtml(reviewUrl)}"
+        style="
+          display:inline-block;
+          background:#0B6E5B;
+          color:#ffffff;
+          text-decoration:none;
+          padding:14px 28px;
+          border-radius:6px;
+          font-weight:bold;
+          font-size:15px;
+        "
+      >
+        Review Application
+      </a>
+
+    </div>
+
+    <p style="font-size:13px;color:#666666;">
+      You must log in with your administrator account
+      to access and review this application.
+    </p>
   `;
 
   return sendEmail({
@@ -159,7 +208,7 @@ const sendAdminNewApplicationNotification = async ({
   });
 };
 
-// 3. Notify pharmacy when application is approved
+// 3. Pharmacy approval email
 const sendPharmacyApprovalEmail = async ({
   to,
   ownerName,
@@ -176,8 +225,10 @@ const sendPharmacyApprovalEmail = async ({
 
     <p>Your pharmacy account is now active.</p>
 
-    <p>You can now log in to MediFind Nepal using your registered
-    email address and password.</p>
+    <p>
+      You can now log in to MediFind Nepal using your
+      registered email address and password.
+    </p>
 
     <p>Thank you for joining MediFind Nepal.</p>
   `;
@@ -189,7 +240,7 @@ const sendPharmacyApprovalEmail = async ({
   });
 };
 
-// 4. Notify pharmacy when application is rejected
+// 4. Pharmacy rejection email
 const sendPharmacyRejectionEmail = async ({
   to,
   ownerName,
@@ -201,19 +252,20 @@ const sendPharmacyRejectionEmail = async ({
 
     <p>
       We regret to inform you that your pharmacy registration
-      application for <strong>${escapeHtml(pharmacyName)}</strong>
+      application for
+      <strong>${escapeHtml(pharmacyName)}</strong>
       has been rejected.
     </p>
 
     <p><strong>Reason:</strong></p>
 
-    <div style="background:#f4f7f6; padding:15px; border-radius:6px;">
+    <div style="background:#f4f7f6;padding:15px;border-radius:6px;">
       ${escapeHtml(rejectionReason)}
     </div>
 
     <p>
-      Please review the reason provided. You may contact the
-      MediFind Nepal support team if you need clarification.
+      Please review the reason provided. You may contact
+      the MediFind Nepal support team if you need clarification.
     </p>
   `;
 
@@ -224,7 +276,7 @@ const sendPharmacyRejectionEmail = async ({
   });
 };
 
-// 5. Send deadline reminder to admin
+// 5. Admin deadline reminder
 const sendAdminDeadlineReminder = async ({
   to,
   pharmacyName,
@@ -238,21 +290,20 @@ const sendAdminDeadlineReminder = async ({
     <p>Hello Admin,</p>
 
     <p>
-      ${isOverdue
-        ? 'A pharmacy application has passed its 24-hour response deadline and is still awaiting a final decision.'
-        : 'A pharmacy application is approaching its 24-hour response deadline.'}
+      ${
+        isOverdue
+          ? 'A pharmacy application has passed its 24-hour response deadline and is still awaiting a final decision.'
+          : 'A pharmacy application is approaching its 24-hour response deadline.'
+      }
     </p>
 
     <p><strong>Pharmacy:</strong> ${escapeHtml(pharmacyName)}</p>
+
     <p><strong>Application ID:</strong> ${escapeHtml(applicationId)}</p>
 
     <p>
       <strong>Response deadline:</strong>
-      ${new Date(responseDeadline).toLocaleString('en-GB', {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone: 'Asia/Kathmandu'
-      })} (Nepal Time)
+      ${formatNepalDate(responseDeadline)}
     </p>
 
     <p>Please review this application as soon as possible.</p>

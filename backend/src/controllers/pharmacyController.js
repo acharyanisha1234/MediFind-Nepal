@@ -14,10 +14,13 @@ const {
   sendAdminNewApplicationNotification
 } = require('../services/emailService');
 
+const ADMIN_EMAIL = 'admin@gmail.com';
+
 // Register a new pharmacy
 exports.registerPharmacy = async (req, res) => {
   let createdUser = null;
   let createdApplication = null;
+
   const uploadedFiles = [];
 
   try {
@@ -64,8 +67,9 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Validate email
+    // Normalize and validate email
     const normalizedEmail = email.trim().toLowerCase();
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
     if (!emailRegex.test(normalizedEmail)) {
@@ -102,8 +106,11 @@ exports.registerPharmacy = async (req, res) => {
     }
 
     // Check existing registration number
+    const normalizedRegistrationNumber =
+      registrationNumber.trim();
+
     const existingApplication = await PharmacyApplication.findOne({
-      registrationNumber: registrationNumber.trim()
+      registrationNumber: normalizedRegistrationNumber
     });
 
     if (existingApplication) {
@@ -134,7 +141,7 @@ exports.registerPharmacy = async (req, res) => {
       email: normalizedEmail,
       phone: phone.trim(),
       address: address.trim(),
-      registrationNumber: registrationNumber.trim(),
+      registrationNumber: normalizedRegistrationNumber,
       documents: [],
       status: 'pending'
     });
@@ -177,64 +184,97 @@ exports.registerPharmacy = async (req, res) => {
     // Save document metadata
     await createdApplication.save();
 
-    // Send email notifications without failing registration
-    try {
-      const responseDeadline =
-        createdApplication.responseDeadline;
+    // Send email notifications
+    const responseDeadline =
+      createdApplication.responseDeadline;
 
-      // Get all existing admin accounts
+    try {
+      console.log('Starting pharmacy registration email notifications...');
+
+      // Find admin accounts
       const admins = await User.find({
-        role: 'admin'
+        role: 'admin',
+        status: 'active'
       })
         .select('email')
         .lean();
 
-      const emailTasks = [
-        // Confirmation email to pharmacy
-        sendPharmacyApplicationReceived({
+      // Use configured admin email and database admin emails
+      const adminRecipients = [
+        ADMIN_EMAIL,
+        ...admins.map((admin) => admin.email)
+      ]
+        .filter(Boolean)
+        .map((adminEmail) => adminEmail.trim().toLowerCase());
+
+      // Remove duplicate email addresses
+      const uniqueAdminRecipients = [
+        ...new Set(adminRecipients)
+      ];
+
+      console.log('Admin accounts found:', admins.length);
+      console.log(
+        'Admin notification recipients:',
+        uniqueAdminRecipients
+      );
+
+      // Send pharmacy confirmation email
+      try {
+        await sendPharmacyApplicationReceived({
           to: normalizedEmail,
           ownerName: createdApplication.ownerName,
           pharmacyName: createdApplication.pharmacyName,
           applicationId: createdApplication._id.toString(),
           responseDeadline
-        }),
+        });
 
-        // Notification emails to admins
-        ...admins
-          .filter((admin) => admin.email)
-          .map((admin) =>
-            sendAdminNewApplicationNotification({
-              to: admin.email,
-              ownerName: createdApplication.ownerName,
-              pharmacyName: createdApplication.pharmacyName,
-              email: normalizedEmail,
-              applicationId: createdApplication._id.toString(),
-              responseDeadline
-            })
-          )
-      ];
+        console.log(
+          `Pharmacy confirmation email sent to ${normalizedEmail}`
+        );
+      } catch (emailError) {
+        console.error(
+          'Pharmacy confirmation email failed:',
+          emailError.message
+        );
+      }
 
-      const emailResults = await Promise.allSettled(emailTasks);
+      // Send admin notification emails
+      for (const adminEmail of uniqueAdminRecipients) {
+        try {
+          await sendAdminNewApplicationNotification({
+            to: adminEmail,
+            ownerName: createdApplication.ownerName,
+            pharmacyName: createdApplication.pharmacyName,
+            email: normalizedEmail,
+            applicationId: createdApplication._id.toString(),
+            responseDeadline
+          });
 
-      emailResults.forEach((result, index) => {
-        if (result.status === 'rejected') {
+          console.log(
+            `Admin notification email sent to ${adminEmail}`
+          );
+        } catch (emailError) {
           console.error(
-            `Pharmacy registration email ${index + 1} failed:`,
-            result.reason
+            `Admin notification email failed for ${adminEmail}:`,
+            emailError.message
           );
         }
-      });
+      }
+
+      console.log('Pharmacy email notification process completed.');
 
     } catch (emailError) {
       console.error(
-        'Pharmacy registration notification error:',
+        'Pharmacy registration email process failed:',
         emailError
       );
     }
 
+    // Registration successful
     return res.status(201).json({
       success: true,
-      message: 'Pharmacy registration submitted successfully. Our admin team aims to provide a response within 24 hours.',
+      message:
+        'Pharmacy registration submitted successfully. Our admin team aims to provide a response within 24 hours.',
       data: {
         applicationId: createdApplication._id,
         pharmacyName: createdApplication.pharmacyName,
@@ -269,7 +309,9 @@ exports.registerPharmacy = async (req, res) => {
       }
 
       if (createdUser) {
-        await User.findByIdAndDelete(createdUser._id);
+        await User.findByIdAndDelete(
+          createdUser._id
+        );
       }
     } catch (cleanupError) {
       console.error(
@@ -281,13 +323,15 @@ exports.registerPharmacy = async (req, res) => {
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'This email or registration information is already in use.'
+        message:
+          'This email or registration information is already in use.'
       });
     }
 
     return res.status(500).json({
       success: false,
-      message: 'Unable to submit pharmacy registration. Please try again.'
+      message:
+        'Unable to submit pharmacy registration. Please try again.'
     });
   }
 };
