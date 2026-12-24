@@ -24,9 +24,57 @@ function PharmacyApplicationReview() {
         <h1 className="text-2xl font-bold">
           Pharmacy Application Review
         </h1>
+        
       </div>
     </div>
   );
 }
+useEffect(() => {
+  const fetchApplication = async () => {
+    try {
+      setLoading(true);
+      setError('');
+
+      if (!token) {
+        navigate('/login', { replace: true });
+        return;
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/admin/pharmacies?limit=50&page=1`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`
+          }
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || 'Unable to retrieve applications.'
+        );
+      }
+
+      const foundApplication = result.data?.find(
+        (item) => String(item.id) === applicationId
+      );
+
+      if (!foundApplication) {
+        throw new Error('Pharmacy application not found.');
+      }
+
+      setApplication(foundApplication);
+
+    } catch (err) {
+      setError(err.message || 'Something went wrong.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchApplication();
+}, [applicationId, token, navigate]);
 
 export default PharmacyApplicationReview;
