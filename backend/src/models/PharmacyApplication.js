@@ -95,6 +95,18 @@ const pharmacyApplicationSchema = new mongoose.Schema(
       required: true
     },
 
+    // Tracks whether the 1-hour reminder email has been sent
+    deadlineReminderSentAt: {
+      type: Date,
+      default: null
+    },
+
+    // Tracks whether the overdue notification has been sent
+    overdueNotificationSentAt: {
+      type: Date,
+      default: null
+    },
+
     rejectionReason: {
       type: String,
       default: null
