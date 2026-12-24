@@ -1,12 +1,10 @@
 
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
 const Register = () => {
-  const navigate = useNavigate();
-
   const [selectedRole, setSelectedRole] = useState('');
   const [showRegistrationForm, setShowRegistrationForm] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -59,11 +57,11 @@ const Register = () => {
   const handleDocumentChange = (e) => {
     setDocuments({
       ...documents,
-      [e.target.name]: e.target.files[0]
+      [e.target.name]: e.target.files[0] || null
     });
   };
 
-  // Patient Registration API
+  // Patient Registration
   const handlePatientRegister = async (e) => {
     e.preventDefault();
 
@@ -114,7 +112,7 @@ const Register = () => {
     }
   };
 
-  // Pharmacy Registration API
+  // Pharmacy Registration
   const handlePharmacyRegister = async (e) => {
     e.preventDefault();
 
@@ -140,12 +138,12 @@ const Register = () => {
     try {
       const formData = new FormData();
 
+      // Include all pharmacy fields, including confirmPassword
       Object.entries(pharmacyData).forEach(([key, value]) => {
-        if (key !== 'confirmPassword') {
-          formData.append(key, value);
-        }
+        formData.append(key, value);
       });
 
+      // Upload documents using backend field names
       formData.append('pharmacyLicense', documents.pharmacyLicense);
       formData.append(
         'pharmacistCertificate',
@@ -184,6 +182,9 @@ const Register = () => {
         pharmacistCertificate: null,
         ownerIdentity: null
       });
+
+      // Clear file input elements after successful registration
+      e.target.reset();
 
     } catch (err) {
       setError(err.message || 'Pharmacy registration failed.');
@@ -407,6 +408,7 @@ const Register = () => {
                   value={patientData.name}
                   onChange={handlePatientChange}
                   placeholder="Full Name"
+                  autoComplete="name"
                   className={inputClass}
                   required
                 />
@@ -417,6 +419,7 @@ const Register = () => {
                   value={patientData.email}
                   onChange={handlePatientChange}
                   placeholder="Email Address"
+                  autoComplete="email"
                   className={inputClass}
                   required
                 />
@@ -427,6 +430,7 @@ const Register = () => {
                   value={patientData.phone}
                   onChange={handlePatientChange}
                   placeholder="Phone Number (Optional)"
+                  autoComplete="tel"
                   className={inputClass}
                 />
 
@@ -436,6 +440,7 @@ const Register = () => {
                   value={patientData.password}
                   onChange={handlePatientChange}
                   placeholder="Create Password"
+                  autoComplete="new-password"
                   className={inputClass}
                   required
                 />
@@ -446,6 +451,7 @@ const Register = () => {
                   value={patientData.confirmPassword}
                   onChange={handlePatientChange}
                   placeholder="Confirm Password"
+                  autoComplete="new-password"
                   className={inputClass}
                   required
                 />
@@ -503,6 +509,7 @@ const Register = () => {
                   value={pharmacyData.ownerName}
                   onChange={handlePharmacyChange}
                   placeholder="Pharmacist / Owner Name"
+                  autoComplete="name"
                   className={inputClass}
                   required
                 />
@@ -523,6 +530,7 @@ const Register = () => {
                   value={pharmacyData.email}
                   onChange={handlePharmacyChange}
                   placeholder="Email Address"
+                  autoComplete="email"
                   className={inputClass}
                   required
                 />
@@ -533,6 +541,7 @@ const Register = () => {
                   value={pharmacyData.phone}
                   onChange={handlePharmacyChange}
                   placeholder="Phone Number"
+                  autoComplete="tel"
                   className={inputClass}
                   required
                 />
@@ -609,6 +618,7 @@ const Register = () => {
                   value={pharmacyData.password}
                   onChange={handlePharmacyChange}
                   placeholder="Create Password"
+                  autoComplete="new-password"
                   className={inputClass}
                   required
                 />
@@ -619,6 +629,7 @@ const Register = () => {
                   value={pharmacyData.confirmPassword}
                   onChange={handlePharmacyChange}
                   placeholder="Confirm Password"
+                  autoComplete="new-password"
                   className={inputClass}
                   required
                 />
