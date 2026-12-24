@@ -3,9 +3,15 @@ const mongoose = require('mongoose');
 
 const PharmacyApplication = require('../models/PharmacyApplication');
 const User = require('../models/User');
+
 const {
   getPrivateFileUrl
 } = require('../services/fileStorageService');
+
+const {
+  sendPharmacyApprovalEmail,
+  sendPharmacyRejectionEmail
+} = require('../services/emailService');
 
 // Calculate application response deadline.
 // Existing applications without responseDeadline use createdAt + 24 hours.
@@ -103,6 +109,7 @@ exports.approvePharmacy = async (req, res) => {
     let result = null;
     let responseTime = null;
     let responseDeadline = null;
+    let pharmacyDetails = null;
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
@@ -148,6 +155,12 @@ exports.approvePharmacy = async (req, res) => {
       responseTime = reviewedAt;
       responseDeadline = getApplicationDeadline(application);
 
+      pharmacyDetails = {
+        to: application.email,
+        ownerName: application.ownerName,
+        pharmacyName: application.pharmacyName
+      };
+
       result = 'approved';
     });
 
@@ -163,6 +176,16 @@ exports.approvePharmacy = async (req, res) => {
         success: false,
         message: 'This pharmacy application cannot be approved because it has already been reviewed or its account is not pending'
       });
+    }
+
+    // Send approval email after successful database transaction
+    try {
+      await sendPharmacyApprovalEmail(pharmacyDetails);
+    } catch (emailError) {
+      console.error(
+        'Pharmacy approval email failed:',
+        emailError.message
+      );
     }
 
     return res.status(200).json({
@@ -228,6 +251,7 @@ exports.rejectPharmacy = async (req, res) => {
     let result = null;
     let responseTime = null;
     let responseDeadline = null;
+    let pharmacyDetails = null;
 
     await session.withTransaction(async () => {
       const application = await PharmacyApplication.findById(
@@ -273,6 +297,13 @@ exports.rejectPharmacy = async (req, res) => {
       responseTime = reviewedAt;
       responseDeadline = getApplicationDeadline(application);
 
+      pharmacyDetails = {
+        to: application.email,
+        ownerName: application.ownerName,
+        pharmacyName: application.pharmacyName,
+        rejectionReason: rejectionReason.trim()
+      };
+
       result = 'rejected';
     });
 
@@ -288,6 +319,16 @@ exports.rejectPharmacy = async (req, res) => {
         success: false,
         message: 'This pharmacy application cannot be rejected because it has already been reviewed or its account is not pending'
       });
+    }
+
+    // Send rejection email after successful database transaction
+    try {
+      await sendPharmacyRejectionEmail(pharmacyDetails);
+    } catch (emailError) {
+      console.error(
+        'Pharmacy rejection email failed:',
+        emailError.message
+      );
     }
 
     return res.status(200).json({

@@ -4,6 +4,8 @@ const cors = require('cors');
 const dotenv = require('dotenv');
 const morgan = require('morgan');
 
+dotenv.config();
+
 const connectDB = require('./src/config/db');
 
 // Routes
@@ -16,12 +18,7 @@ const {
   startApplicationDeadlineScheduler
 } = require('./src/services/applicationDeadlineScheduler');
 
-dotenv.config();
-
 const app = express();
-
-// Connect to MongoDB
-connectDB();
 
 // Middleware
 app.use(cors({
@@ -73,13 +70,25 @@ app.use((err, req, res, next) => {
   });
 });
 
-// Start server
-const PORT = process.env.PORT || 5000;
+// Start server only after MongoDB connection
+const startServer = async () => {
+  try {
+    await connectDB();
 
-app.listen(PORT, () => {
-  console.log(`MediFind Nepal server running on port ${PORT}`);
-  console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    console.log('Starting pharmacy application deadline scheduler...');
+    startApplicationDeadlineScheduler();
 
-  // Start pharmacy application deadline scheduler
-  startApplicationDeadlineScheduler();
-});
+    const PORT = process.env.PORT || 5000;
+
+    app.listen(PORT, () => {
+      console.log(`MediFind Nepal server running on port ${PORT}`);
+      console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+    });
+
+  } catch (error) {
+    console.error('Server startup failed:', error.message);
+    process.exit(1);
+  }
+};
+
+startServer();

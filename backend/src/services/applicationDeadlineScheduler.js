@@ -29,7 +29,9 @@ const checkApplicationDeadlines = async () => {
     // Get admin email addresses
     const admins = await User.find({
       role: 'admin'
-    }).select('email').lean();
+    })
+      .select('email')
+      .lean();
 
     const adminEmails = admins
       .map((admin) => admin.email)
@@ -90,7 +92,7 @@ const checkApplicationDeadlines = async () => {
                 [trackingField]: now
               }
             },
-            { new: true }
+            { returnDocument: 'after' }
           );
 
         if (!claimedApplication) {
@@ -118,7 +120,11 @@ const checkApplicationDeadlines = async () => {
           // Allow the scheduler to retry if every email failed
           await PharmacyApplication.updateOne(
             { _id: application._id },
-            { $set: { [trackingField]: null } }
+            {
+              $set: {
+                [trackingField]: null
+              }
+            }
           );
 
           console.error(
@@ -131,6 +137,7 @@ const checkApplicationDeadlines = async () => {
         console.log(
           `${reminderType} notification sent for application ${application._id}. Successful emails: ${successfulEmails}`
         );
+
       } catch (error) {
         console.error(
           `Deadline check failed for application ${application._id}:`,
@@ -138,6 +145,7 @@ const checkApplicationDeadlines = async () => {
         );
       }
     }
+
   } catch (error) {
     console.error(
       'Application deadline scheduler error:',
