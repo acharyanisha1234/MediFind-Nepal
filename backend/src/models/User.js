@@ -17,6 +17,8 @@ const userSchema = new mongoose.Schema(
       trim: true
     },
 
+    // Phone number can be shared by up to two accounts.
+    // The maximum account limit will be enforced in registration controllers.
     phone: {
       type: String,
       trim: true,
@@ -42,13 +44,19 @@ const userSchema = new mongoose.Schema(
       default: 'active'
     },
 
-    // Used to invalidate previously issued JWT tokens
+    // Email must be verified before a new account can log in.
+    isEmailVerified: {
+      type: Boolean,
+      default: false
+    },
+
+    // Used to invalidate previously issued JWT tokens.
     tokenVersion: {
       type: Number,
       default: 0
     },
 
-    // Password reset token (hashed)
+    // Password reset token (hashed).
     resetPasswordToken: {
       type: String,
       default: null,
