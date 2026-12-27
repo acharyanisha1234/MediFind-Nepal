@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -9,6 +10,7 @@ const connectDB = require('./src/config/db');
 
 // Routes
 const authRoutes = require('./src/routes/authRoutes');
+const otpRoutes = require('./src/routes/otpRoutes');
 const pharmacyRoutes = require('./src/routes/pharmacyRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 
@@ -34,6 +36,7 @@ if (process.env.NODE_ENV === 'development') {
 
 // API Routes
 app.use('/api/auth', authRoutes);
+app.use('/api/auth', otpRoutes);
 app.use('/api/pharmacy', pharmacyRoutes);
 app.use('/api/admin', adminRoutes);
 
