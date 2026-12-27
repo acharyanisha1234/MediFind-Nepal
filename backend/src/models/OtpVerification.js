@@ -33,7 +33,8 @@ const otpVerificationSchema = new mongoose.Schema(
 
     attempts: {
       type: Number,
-      default: 0
+      default: 0,
+      min: 0
     },
 
     lastSentAt: {
@@ -44,6 +45,19 @@ const otpVerificationSchema = new mongoose.Schema(
     verifiedAt: {
       type: Date,
       default: null
+    },
+
+    // Hash of the one-time proof returned after OTP verification
+    verificationTokenHash: {
+      type: String,
+      default: null,
+      select: false
+    },
+
+    // Verification proof expiry
+    verificationExpiresAt: {
+      type: Date,
+      default: null
     }
   },
   {
@@ -51,11 +65,13 @@ const otpVerificationSchema = new mongoose.Schema(
   }
 );
 
+// One OTP record per email and purpose
 otpVerificationSchema.index(
   { email: 1, purpose: 1 },
   { unique: true }
 );
 
+// Automatically remove expired OTP records
 otpVerificationSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: 0 }

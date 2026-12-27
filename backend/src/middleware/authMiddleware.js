@@ -2,7 +2,7 @@
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 
-// Verify JWT token and check current account status
+// Verify JWT token and current account status
 exports.verifyToken = async (req, res, next) => {
   try {
     if (!process.env.JWT_SECRET) {
@@ -32,16 +32,14 @@ exports.verifyToken = async (req, res, next) => {
       });
     }
 
-    // Verify JWT
     const decoded = jwt.verify(
       token,
       process.env.JWT_SECRET,
       { algorithms: ['HS256'] }
     );
 
-    // Get latest user information from database
     const user = await User.findById(decoded.id).select(
-      '_id name email role status tokenVersion'
+      '_id name email role status tokenVersion isEmailVerified'
     );
 
     if (!user) {
@@ -51,7 +49,6 @@ exports.verifyToken = async (req, res, next) => {
       });
     }
 
-    // Check current account status
     if (user.status !== 'active') {
       return res.status(403).json({
         success: false,
@@ -59,7 +56,13 @@ exports.verifyToken = async (req, res, next) => {
       });
     }
 
-    // Check token version
+    if (user.isEmailVerified !== true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Please verify your email before accessing your account.'
+      });
+    }
+
     if (
       decoded.tokenVersion === undefined ||
       decoded.tokenVersion !== (user.tokenVersion || 0)
@@ -70,16 +73,16 @@ exports.verifyToken = async (req, res, next) => {
       });
     }
 
-    // Attach current database information
     req.user = {
       id: user._id,
       name: user.name,
       email: user.email,
       role: user.role,
-      status: user.status
+      status: user.status,
+      isEmailVerified: user.isEmailVerified
     };
 
-    next();
+    return next();
 
   } catch (error) {
     if (
@@ -119,6 +122,6 @@ exports.authorizeRoles = (...allowedRoles) => {
       });
     }
 
-    next();
+    return next();
   };
 };
