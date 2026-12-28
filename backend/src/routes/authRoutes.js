@@ -19,15 +19,33 @@ const {
 
 const router = express.Router();
 
+
+// PUBLIC AUTHENTICATION ROUTES
+
+
 // @route   POST /api/auth/register
-// @desc    Register a new patient
+// @desc    Register a new patient after OTP verification
 // @access  Public
 router.post('/register', register);
 
 // @route   POST /api/auth/login
-// @desc    Login user
+// @desc    Login patient, pharmacy or admin
 // @access  Public
 router.post('/login', login);
+
+// @route   POST /api/auth/forgot-password
+// @desc    Send forgot-password OTP
+// @access  Public
+router.post('/forgot-password', forgotPassword);
+
+// @route   PATCH /api/auth/reset-password
+// @desc    Reset password using verified OTP proof
+// @access  Public
+router.patch('/reset-password', resetPassword);
+
+
+// PRIVATE AUTHENTICATION ROUTES
+
 
 // @route   POST /api/auth/logout
 // @desc    Logout user and invalidate all sessions
@@ -65,21 +83,9 @@ router.patch(
   changePassword
 );
 
-// @route   POST /api/auth/forgot-password
-// @desc    Send password reset email
-// @access  Public
-router.post(
-  '/forgot-password',
-  forgotPassword
-);
 
-// @route   PATCH /api/auth/reset-password/:token
-// @desc    Reset password using email token
-// @access  Public
-router.patch(
-  '/reset-password/:token',
-  resetPassword
-);
+// ROLE-BASED ROUTES
+
 
 // @route   GET /api/auth/patient
 // @desc    Access patient-only route
@@ -89,7 +95,7 @@ router.get(
   verifyToken,
   authorizeRoles('patient'),
   (req, res) => {
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Patient access granted'
     });
@@ -104,7 +110,7 @@ router.get(
   verifyToken,
   authorizeRoles('pharmacy'),
   (req, res) => {
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Pharmacy access granted'
     });
@@ -119,7 +125,7 @@ router.get(
   verifyToken,
   authorizeRoles('admin'),
   (req, res) => {
-    res.status(200).json({
+    return res.status(200).json({
       success: true,
       message: 'Admin access granted'
     });

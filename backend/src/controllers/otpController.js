@@ -1,8 +1,8 @@
+
 const crypto = require('crypto');
 
 const OtpVerification = require('../models/OtpVerification');
 const User = require('../models/User');
-
 const { sendEmail } = require('../services/emailService');
 
 const OTP_EXPIRY_MINUTES = 5;
@@ -16,28 +16,32 @@ const ALLOWED_PURPOSES = [
   'forgot_password'
 ];
 
-// Hash OTP and verification tokens using SHA-256
-const hashValue = (value) => {
-  return crypto
-    .createHash('sha256')
-    .update(value)
-    .digest('hex');
-};
+const hashValue = (value) =>
+  crypto.createHash('sha256').update(value).digest('hex');
 
-// Generate a secure six-digit OTP
-const generateOtp = () => {
-  return crypto.randomInt(100000, 1000000).toString();
-};
+const generateOtp = () =>
+  crypto.randomInt(100000, 1000000).toString();
 
-// Generate a cryptographically secure verification token
-const generateVerificationToken = () => {
-  return crypto.randomBytes(32).toString('hex');
-};
+const generateVerificationToken = () =>
+  crypto.randomBytes(32).toString('hex');
 
-// Send OTP to the exact email provided by the user
+const normalizeEmail = (email) =>
+  typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+const isValidEmail = (email) =>
+  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+
+const sendGenericForgotPasswordResponse = (res) =>
+  res.status(200).json({
+    success: true,
+    message: 'If an account exists with this email, an OTP will be sent.'
+  });
+
+// SEND OTP
 exports.sendOtp = async (req, res) => {
   try {
-    const { email, purpose } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const { purpose } = req.body;
 
     if (!email || !purpose) {
       return res.status(400).json({
@@ -46,11 +50,7 @@ exports.sendOtp = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(normalizedEmail)) {
+    if (!isValidEmail(email)) {
       return res.status(400).json({
         success: false,
         message: 'Please provide a valid email address.'
@@ -64,18 +64,13 @@ exports.sendOtp = async (req, res) => {
       });
     }
 
-    // Check whether the email already has an account
-    const existingUser = await User.findOne({
-      email: normalizedEmail
-    }).select('_id email role status');
+    const existingUser = await User.findOne({ email })
+      .select('_id email role status');
 
-    // Registration email must not already exist
+    // Registration email must be unique.
     if (
       existingUser &&
-      (
-        purpose === 'patient_registration' ||
-        purpose === 'pharmacy_registration'
-      )
+      ['patient_registration', 'pharmacy_registration'].includes(purpose)
     ) {
       return res.status(409).json({
         success: false,
@@ -83,32 +78,32 @@ exports.sendOtp = async (req, res) => {
       });
     }
 
-    // Do not reveal whether an email exists during password reset
+    // Do not reveal whether an account exists.
     if (purpose === 'forgot_password' && !existingUser) {
-      return res.status(200).json({
-        success: true,
-        message: 'If an account exists with this email, an OTP will be sent.'
-      });
+      return sendGenericForgotPasswordResponse(res);
     }
-
-    // Check existing OTP record
-    let otpRecord = await OtpVerification.findOne({
-      email: normalizedEmail,
-      purpose
-    });
 
     const now = new Date();
 
-    // Do not issue another OTP if the current OTP was already verified
-    if (otpRecord?.verifiedAt) {
+    let otpRecord = await OtpVerification.findOne({
+      email,
+      purpose
+    });
+
+    // Keep an unexpired verification proof valid.
+    if (
+      otpRecord?.verifiedAt &&
+      otpRecord.verificationExpiresAt &&
+      otpRecord.verificationExpiresAt > now
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'This email has already been verified. Please continue with registration or password reset.'
+        message: 'Email already verified. Please continue.'
       });
     }
 
-    // Enforce resend cooldown
-    if (otpRecord) {
+    // Enforce resend cooldown.
+    if (otpRecord?.lastSentAt) {
       const secondsSinceLastSent =
         (now.getTime() - otpRecord.lastSentAt.getTime()) / 1000;
 
@@ -126,96 +121,75 @@ exports.sendOtp = async (req, res) => {
     }
 
     const otp = generateOtp();
-
     const otpHash = hashValue(otp);
 
     const expiresAt = new Date(
       now.getTime() + OTP_EXPIRY_MINUTES * 60 * 1000
     );
 
-    if (!otpRecord) {
-      otpRecord = new OtpVerification({
-        email: normalizedEmail,
-        purpose,
-        otpHash,
-        expiresAt,
-        attempts: 0,
-        lastSentAt: now,
-        verifiedAt: null,
-        verificationTokenHash: null,
-        verificationExpiresAt: null
-      });
-    } else {
-      otpRecord.otpHash = otpHash;
-      otpRecord.expiresAt = expiresAt;
-      otpRecord.attempts = 0;
-      otpRecord.lastSentAt = now;
-      otpRecord.verifiedAt = null;
-      otpRecord.verificationTokenHash = null;
-      otpRecord.verificationExpiresAt = null;
-    }
-
-    await otpRecord.save();
-
     const subject =
       purpose === 'forgot_password'
         ? 'MediFind Nepal - Password Reset OTP'
         : 'MediFind Nepal - Email Verification OTP';
 
+    const description =
+      purpose === 'forgot_password'
+        ? 'Use this OTP to verify your identity and reset your password.'
+        : 'Use this OTP to verify your email address during registration.';
+
     const html = `
       <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto;">
         <h2>MediFind Nepal</h2>
-
         <p>Hello,</p>
-
-        <p>
-          Your verification OTP is:
-        </p>
-
+        <p>${description}</p>
         <h1 style="letter-spacing: 8px; color: #2563eb;">
           ${otp}
         </h1>
-
-        <p>
-          This OTP will expire in ${OTP_EXPIRY_MINUTES} minutes.
-        </p>
-
-        <p>
-          Do not share this OTP with anyone.
-        </p>
-
-        <p>
-          If you did not request this OTP, please ignore this email.
-        </p>
-
+        <p>This OTP expires in ${OTP_EXPIRY_MINUTES} minutes.</p>
+        <p>Do not share this OTP with anyone.</p>
+        <p>If you did not request this OTP, please ignore this email.</p>
         <p>Regards,<br />MediFind Nepal Team</p>
       </div>
     `;
 
+    // Send email before replacing the previous OTP record.
+    // If sending fails, the previous record remains unchanged.
     try {
       await sendEmail({
-        to: normalizedEmail,
+        to: email,
         subject,
         html
       });
     } catch (emailError) {
       console.error('OTP email sending failed:', emailError.message);
 
-      await OtpVerification.deleteOne({
-        _id: otpRecord._id
-      });
-
       if (purpose === 'forgot_password') {
-        return res.status(200).json({
-          success: true,
-          message: 'If an account exists with this email, an OTP will be sent.'
-        });
+        return sendGenericForgotPasswordResponse(res);
       }
 
       return res.status(500).json({
         success: false,
         message: 'Unable to send OTP. Please try again.'
       });
+    }
+
+    const otpData = {
+      email,
+      purpose,
+      otpHash,
+      expiresAt,
+      attempts: 0,
+      lastSentAt: now,
+      verifiedAt: null,
+      verificationTokenHash: null,
+      verificationExpiresAt: null
+    };
+
+    if (otpRecord) {
+      Object.assign(otpRecord, otpData);
+      await otpRecord.save();
+    } else {
+      await OtpVerification.create(otpData);
     }
 
     return res.status(200).json({
@@ -235,10 +209,11 @@ exports.sendOtp = async (req, res) => {
   }
 };
 
-// Verify OTP and issue a one-time verification token
+// VERIFY OTP
 exports.verifyOtp = async (req, res) => {
   try {
-    const { email, otp, purpose } = req.body;
+    const email = normalizeEmail(req.body.email);
+    const { otp, purpose } = req.body;
 
     if (!email || !otp || !purpose) {
       return res.status(400).json({
@@ -247,12 +222,10 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-
-    if (!/^\d{6}$/.test(String(otp))) {
+    if (!isValidEmail(email) || !/^\d{6}$/.test(String(otp))) {
       return res.status(400).json({
         success: false,
-        message: 'Please enter a valid six-digit OTP.'
+        message: 'Please provide a valid email and six-digit OTP.'
       });
     }
 
@@ -264,7 +237,7 @@ exports.verifyOtp = async (req, res) => {
     }
 
     const otpRecord = await OtpVerification.findOne({
-      email: normalizedEmail,
+      email,
       purpose
     }).select('+otpHash +verificationTokenHash');
 
@@ -275,7 +248,6 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    // Prevent reuse of an already verified OTP
     if (otpRecord.verifiedAt) {
       return res.status(400).json({
         success: false,
@@ -283,11 +255,10 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    // Check OTP expiry
-    if (otpRecord.expiresAt <= new Date()) {
-      await OtpVerification.deleteOne({
-        _id: otpRecord._id
-      });
+    const now = new Date();
+
+    if (otpRecord.expiresAt <= now) {
+      await OtpVerification.deleteOne({ _id: otpRecord._id });
 
       return res.status(400).json({
         success: false,
@@ -295,11 +266,8 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    // Check maximum incorrect attempts
     if (otpRecord.attempts >= MAX_OTP_ATTEMPTS) {
-      await OtpVerification.deleteOne({
-        _id: otpRecord._id
-      });
+      await OtpVerification.deleteOne({ _id: otpRecord._id });
 
       return res.status(429).json({
         success: false,
@@ -309,34 +277,42 @@ exports.verifyOtp = async (req, res) => {
 
     const submittedOtpHash = hashValue(String(otp));
 
-    const storedOtpBuffer = Buffer.from(
-      otpRecord.otpHash,
-      'hex'
-    );
-
-    const submittedOtpBuffer = Buffer.from(
-      submittedOtpHash,
-      'hex'
-    );
+    const storedBuffer = Buffer.from(otpRecord.otpHash, 'hex');
+    const submittedBuffer = Buffer.from(submittedOtpHash, 'hex');
 
     const isOtpValid =
-      storedOtpBuffer.length === submittedOtpBuffer.length &&
-      crypto.timingSafeEqual(
-        storedOtpBuffer,
-        submittedOtpBuffer
-      );
+      storedBuffer.length === submittedBuffer.length &&
+      crypto.timingSafeEqual(storedBuffer, submittedBuffer);
 
     if (!isOtpValid) {
-      otpRecord.attempts += 1;
+      // Atomic increment prevents concurrent requests from
+      // overwriting each other's attempt count.
+      const updatedRecord = await OtpVerification.findOneAndUpdate(
+        {
+          _id: otpRecord._id,
+          verifiedAt: null,
+          attempts: { $lt: MAX_OTP_ATTEMPTS },
+          expiresAt: { $gt: now }
+        },
+        {
+          $inc: { attempts: 1 }
+        },
+        { new: true }
+      );
 
-      await otpRecord.save();
+      if (!updatedRecord) {
+        return res.status(429).json({
+          success: false,
+          message: 'OTP is no longer valid. Please request a new OTP.'
+        });
+      }
 
       const remainingAttempts =
-        MAX_OTP_ATTEMPTS - otpRecord.attempts;
+        MAX_OTP_ATTEMPTS - updatedRecord.attempts;
 
       if (remainingAttempts <= 0) {
         await OtpVerification.deleteOne({
-          _id: otpRecord._id
+          _id: updatedRecord._id
         });
       }
 
@@ -349,32 +325,46 @@ exports.verifyOtp = async (req, res) => {
       });
     }
 
-    // Create one-time verification proof
     const verificationToken = generateVerificationToken();
-
-    const verificationTokenHash = hashValue(
-      verificationToken
-    );
-
-    const now = new Date();
+    const verificationTokenHash = hashValue(verificationToken);
 
     const verificationExpiresAt = new Date(
-      now.getTime() +
-      VERIFICATION_EXPIRY_MINUTES * 60 * 1000
+      now.getTime() + VERIFICATION_EXPIRY_MINUTES * 60 * 1000
     );
 
-    otpRecord.verifiedAt = now;
-    otpRecord.verificationTokenHash = verificationTokenHash;
-    otpRecord.verificationExpiresAt = verificationExpiresAt;
+    // Atomically claim the OTP so it cannot be verified twice.
+    // Extend expiresAt because the model has a TTL index on this field.
+    const verifiedRecord = await OtpVerification.findOneAndUpdate(
+      {
+        _id: otpRecord._id,
+        verifiedAt: null,
+        attempts: { $lt: MAX_OTP_ATTEMPTS },
+        expiresAt: { $gt: now },
+        otpHash: submittedOtpHash
+      },
+      {
+        $set: {
+          verifiedAt: now,
+          verificationTokenHash,
+          verificationExpiresAt,
+          expiresAt: verificationExpiresAt
+        }
+      },
+      { new: true }
+    );
 
-    await otpRecord.save();
+    if (!verifiedRecord) {
+      return res.status(400).json({
+        success: false,
+        message: 'OTP is no longer valid. Please request a new OTP.'
+      });
+    }
 
     return res.status(200).json({
       success: true,
       message: 'Email verified successfully.',
       verificationToken,
-      verificationExpiresIn:
-        VERIFICATION_EXPIRY_MINUTES * 60
+      verificationExpiresIn: VERIFICATION_EXPIRY_MINUTES * 60
     });
 
   } catch (error) {

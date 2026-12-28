@@ -20,12 +20,14 @@ const otpVerificationSchema = new mongoose.Schema(
       ]
     },
 
+    // Hashed six-digit OTP
     otpHash: {
       type: String,
       required: true,
       select: false
     },
 
+    // OTP expiry or verification proof expiry
     expiresAt: {
       type: Date,
       required: true
@@ -47,14 +49,14 @@ const otpVerificationSchema = new mongoose.Schema(
       default: null
     },
 
-    // Hash of the one-time proof returned after OTP verification
+    // Hashed one-time verification token
     verificationTokenHash: {
       type: String,
       default: null,
       select: false
     },
 
-    // Verification proof expiry
+    // Verification token expiry
     verificationExpiresAt: {
       type: Date,
       default: null
@@ -71,7 +73,7 @@ otpVerificationSchema.index(
   { unique: true }
 );
 
-// Automatically remove expired OTP records
+// Automatically remove expired OTP and verification records
 otpVerificationSchema.index(
   { expiresAt: 1 },
   { expireAfterSeconds: 0 }

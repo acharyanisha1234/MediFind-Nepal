@@ -1,12 +1,23 @@
 
-const User = require('../models/User');
+const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 
-const { sendEmail } = require('../services/emailService');
+const User = require('../models/User');
+const OtpVerification = require('../models/OtpVerification');
+const otpController = require('./otpController');
 
-// Generate JWT token
+// CONSTANTS
+const PASSWORD_MIN_LENGTH = 8;
+const MAX_ACCOUNTS_PER_PHONE = 2;
+const VERIFICATION_PURPOSES = {
+  PATIENT_REGISTRATION: 'patient_registration',
+  FORGOT_PASSWORD: 'forgot_password'
+};
+
+
+// HELPER FUNCTIONS
 const signToken = (user) => {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured');
@@ -27,75 +38,220 @@ const signToken = (user) => {
   );
 };
 
-// Register new patient
-exports.register = async (req, res) => {
-  try {
-    const { name, email, password, phone } = req.body;
+const normalizeEmail = (email) => {
+  return typeof email === 'string'
+    ? email.trim().toLowerCase()
+    : '';
+};
 
-    if (!name || !email || !password) {
+const isValidEmail = (email) => {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+};
+
+// Accept Nepal mobile numbers in these formats:
+// 98XXXXXXXX
+// 97798XXXXXXXX
+// +97798XXXXXXXX
+// Store all numbers in +97798XXXXXXXX format.
+const normalizePhone = (phone) => {
+  if (typeof phone !== 'string' && typeof phone !== 'number') {
+    return null;
+  }
+
+  let number = String(phone).replace(/[\s-]/g, '');
+
+  if (number.startsWith('+977')) {
+    number = number.slice(4);
+  } else if (number.startsWith('977')) {
+    number = number.slice(3);
+  }
+
+  if (!/^9[6-8]\d{8}$/.test(number)) {
+    return null;
+  }
+
+  return `+977${number}`;
+};
+
+const hashValue = (value) => {
+  return crypto
+    .createHash('sha256')
+    .update(value)
+    .digest('hex');
+};
+
+const getPhoneAccounts = async (phone) => {
+  // Also normalise existing stored numbers before counting.
+  const accounts = await User.find({
+    phone: { $ne: null, $exists: true }
+  }).select('name email phone').lean();
+
+  return accounts.filter(
+    (account) => normalizePhone(account.phone) === phone
+  );
+};
+
+const validatePassword = (password) => {
+  return (
+    typeof password === 'string' &&
+    password.length >= PASSWORD_MIN_LENGTH
+  );
+};
+
+
+// PATIENT REGISTRATION
+// POST /api/auth/register
+
+exports.register = async (req, res) => {
+  let consumedOtp = false;
+
+  try {
+    const {
+      name,
+      email,
+      password,
+      phone,
+      verificationToken
+    } = req.body;
+
+    // Validate required fields.
+    if (
+      !name ||
+      !email ||
+      !password ||
+      !phone ||
+      !verificationToken
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Name, email and password are required'
+        message:
+          'Name, email, phone, password and email verification are required.'
       });
     }
 
     if (
       typeof name !== 'string' ||
       typeof email !== 'string' ||
-      typeof password !== 'string'
+      typeof password !== 'string' ||
+      typeof verificationToken !== 'string'
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid input format'
+        message: 'Invalid input format.'
       });
     }
 
     const cleanName = name.trim();
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = normalizeEmail(email);
+    const cleanPhone = normalizePhone(phone);
 
-    if (!cleanName || !cleanEmail) {
+    if (!cleanName) {
       return res.status(400).json({
         success: false,
-        message: 'Name and email cannot be empty'
+        message: 'Please provide a valid name.'
       });
     }
 
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-    if (!emailRegex.test(cleanEmail)) {
+    if (!isValidEmail(cleanEmail)) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a valid email address'
+        message: 'Please provide a valid email address.'
       });
     }
 
-    if (password.length < 8) {
+    if (!cleanPhone) {
       return res.status(400).json({
         success: false,
-        message: 'Password must be at least 8 characters'
+        message: 'Please provide a valid Nepal mobile number.'
       });
     }
 
+    if (!validatePassword(password)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters.'
+      });
+    }
+
+    if (verificationToken.length < 32) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid email verification token.'
+      });
+    }
+
+    // Check whether the email is already registered.
     const existingUser = await User.findOne({
       email: cleanEmail
-    });
+    }).select('_id');
 
     if (existingUser) {
       return res.status(409).json({
         success: false,
-        message: 'Email already registered'
+        message: 'An account with this email already exists.'
       });
     }
+
+    // Check the maximum number of accounts using this phone.
+    const phoneAccounts = await getPhoneAccounts(cleanPhone);
+
+    if (phoneAccounts.length >= MAX_ACCOUNTS_PER_PHONE) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'This phone number has already been used for two accounts.'
+      });
+    }
+
+    // If the phone is already used, the new account must have
+    // a different name from the existing account holders.
+    const duplicateName = phoneAccounts.some(
+      (account) =>
+        account.name.trim().toLowerCase() ===
+        cleanName.toLowerCase()
+    );
+
+    if (duplicateName) {
+      return res.status(409).json({
+        success: false,
+        message:
+          'A different name is required when using an existing phone number.'
+      });
+    }
+
+    // Hash the verification token.
+    const verificationTokenHash = hashValue(verificationToken);
+
+    // Atomically consume the patient registration proof.
+    // The proof cannot be reused for another registration.
+    const verifiedOtp = await OtpVerification.findOneAndDelete({
+      email: cleanEmail,
+      purpose: VERIFICATION_PURPOSES.PATIENT_REGISTRATION,
+      verifiedAt: { $ne: null },
+      verificationTokenHash,
+      verificationExpiresAt: { $gt: new Date() }
+    });
+
+    if (!verifiedOtp) {
+      return res.status(403).json({
+        success: false,
+        message:
+          'Email verification is invalid or expired. Please verify your email again.'
+      });
+    }
+
+    consumedOtp = true;
 
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({
       name: cleanName,
       email: cleanEmail,
-      phone: phone ? String(phone).trim() : null,
+      phone: cleanPhone,
       password: hashedPassword,
       role: 'patient',
       status: 'active',
+      isEmailVerified: true,
       tokenVersion: 0
     });
 
@@ -103,7 +259,7 @@ exports.register = async (req, res) => {
 
     return res.status(201).json({
       success: true,
-      message: 'Patient registration successful',
+      message: 'Patient registration successful.',
       token,
       user: {
         id: user._id,
@@ -111,28 +267,42 @@ exports.register = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
-        status: user.status
+        status: user.status,
+        isEmailVerified: user.isEmailVerified
       }
     });
 
   } catch (error) {
-    console.error('Patient registration error:', error.message);
+    console.error('Patient registration error:', error);
 
     if (error.code === 11000) {
       return res.status(409).json({
         success: false,
-        message: 'Email already registered'
+        message: 'Email or registration information is already in use.'
+      });
+    }
+
+    if (error instanceof mongoose.Error.ValidationError) {
+      return res.status(400).json({
+        success: false,
+        message: error.message
       });
     }
 
     return res.status(500).json({
       success: false,
-      message: 'Server error during registration'
+      message: consumedOtp
+        ? 'Registration could not be completed. Please request a new OTP and try again.'
+        : 'Server error during registration.'
     });
   }
 };
 
-// Login existing user
+// --------------------------------------------------
+// LOGIN
+// POST /api/auth/login
+// --------------------------------------------------
+
 exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -140,7 +310,7 @@ exports.login = async (req, res) => {
     if (!email || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Email and password are required'
+        message: 'Email and password are required.'
       });
     }
 
@@ -150,11 +320,18 @@ exports.login = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid input format'
+        message: 'Invalid input format.'
       });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = normalizeEmail(email);
+
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.'
+      });
+    }
 
     const user = await User.findOne({
       email: cleanEmail
@@ -163,7 +340,7 @@ exports.login = async (req, res) => {
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid email or password.'
       });
     }
 
@@ -175,35 +352,44 @@ exports.login = async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid email or password.'
       });
     }
 
+    // Email verification is required for every account.
+    if (user.isEmailVerified !== true) {
+      return res.status(403).json({
+        success: false,
+        message: 'Please verify your email before logging in.'
+      });
+    }
+
+    // Check account status.
     if (user.status === 'pending') {
       return res.status(403).json({
         success: false,
-        message: 'Your account is pending approval'
+        message: 'Your account is pending approval.'
       });
     }
 
     if (user.status === 'rejected') {
       return res.status(403).json({
         success: false,
-        message: 'Your account registration has been rejected'
+        message: 'Your account registration has been rejected.'
       });
     }
 
     if (user.status === 'suspended') {
       return res.status(403).json({
         success: false,
-        message: 'Your account has been suspended'
+        message: 'Your account has been suspended.'
       });
     }
 
     if (user.status !== 'active') {
       return res.status(403).json({
         success: false,
-        message: 'Your account is not active'
+        message: 'Your account is not active.'
       });
     }
 
@@ -211,7 +397,7 @@ exports.login = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Login successful',
+      message: 'Login successful.',
       token,
       user: {
         id: user._id,
@@ -219,51 +405,58 @@ exports.login = async (req, res) => {
         email: user.email,
         phone: user.phone,
         role: user.role,
-        status: user.status
+        status: user.status,
+        isEmailVerified: user.isEmailVerified
       }
     });
 
   } catch (error) {
-    console.error('Login error:', error.message);
+    console.error('Login error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Server error during login'
+      message: 'Server error during login.'
     });
   }
 };
 
-// Get authenticated user's profile
+// --------------------------------------------------
+// GET PROFILE
+// GET /api/auth/profile
+// --------------------------------------------------
+
 exports.getProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select(
-      'name email phone role status createdAt'
+      'name email phone role status isEmailVerified createdAt'
     );
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'User not found'
+        message: 'User not found.'
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: 'Profile retrieved successfully',
+      message: 'Profile retrieved successfully.',
       user
     });
 
   } catch (error) {
-    console.error('Get profile error:', error.message);
+    console.error('Get profile error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Server error while retrieving profile'
+      message: 'Server error while retrieving profile.'
     });
   }
 };
 
-// Update authenticated user's profile
+
+// UPDATE PROFILE
+// PUT /api/auth/profile
 exports.updateProfile = async (req, res) => {
   try {
     const { name, phone } = req.body;
@@ -274,7 +467,7 @@ exports.updateProfile = async (req, res) => {
       if (typeof name !== 'string' || !name.trim()) {
         return res.status(400).json({
           success: false,
-          message: 'Please provide a valid name'
+          message: 'Please provide a valid name.'
         });
       }
 
@@ -282,23 +475,58 @@ exports.updateProfile = async (req, res) => {
     }
 
     if (phone !== undefined) {
-      if (
-        phone !== null &&
-        typeof phone !== 'string'
-      ) {
-        return res.status(400).json({
-          success: false,
-          message: 'Invalid phone number format'
-        });
-      }
+      if (phone === null || phone === '') {
+        updates.phone = null;
+      } else {
+        const normalizedPhone = normalizePhone(phone);
 
-      updates.phone = phone ? phone.trim() : null;
+        if (!normalizedPhone) {
+          return res.status(400).json({
+            success: false,
+            message: 'Please provide a valid Nepal mobile number.'
+          });
+        }
+
+        // Exclude the current user when checking the phone limit.
+        const phoneAccounts = await getPhoneAccounts(normalizedPhone);
+
+        const otherAccounts = phoneAccounts.filter(
+          (account) =>
+            account._id?.toString() !== req.user.id.toString()
+        );
+
+        if (otherAccounts.length >= MAX_ACCOUNTS_PER_PHONE) {
+          return res.status(409).json({
+            success: false,
+            message:
+              'This phone number has already been used for two accounts.'
+          });
+        }
+
+        const currentUser = await User.findById(req.user.id).select('name');
+
+        const duplicateName = otherAccounts.some(
+          (account) =>
+            account.name.trim().toLowerCase() ===
+            (updates.name || currentUser?.name || '').trim().toLowerCase()
+        );
+
+        if (duplicateName) {
+          return res.status(409).json({
+            success: false,
+            message:
+              'A different name is required when using an existing phone number.'
+          });
+        }
+
+        updates.phone = normalizedPhone;
+      }
     }
 
     if (Object.keys(updates).length === 0) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide at least one field to update'
+        message: 'Please provide at least one field to update.'
       });
     }
 
@@ -309,32 +537,36 @@ exports.updateProfile = async (req, res) => {
         new: true,
         runValidators: true
       }
-    ).select('name email phone role status createdAt');
+    ).select(
+      'name email phone role status isEmailVerified createdAt'
+    );
 
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'User not found'
+        message: 'User not found.'
       });
     }
 
     return res.status(200).json({
       success: true,
-      message: 'Profile updated successfully',
+      message: 'Profile updated successfully.',
       user
     });
 
   } catch (error) {
-    console.error('Update profile error:', error.message);
+    console.error('Update profile error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Server error while updating profile'
+      message: 'Server error while updating profile.'
     });
   }
 };
 
-// Change authenticated user's password
+// CHANGE PASSWORD
+// PATCH /api/auth/change-password
+
 exports.changePassword = async (req, res) => {
   try {
     const {
@@ -343,10 +575,14 @@ exports.changePassword = async (req, res) => {
       confirmPassword
     } = req.body;
 
-    if (!currentPassword || !newPassword || !confirmPassword) {
+    if (
+      !currentPassword ||
+      !newPassword ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'All password fields are required'
+        message: 'All password fields are required.'
       });
     }
 
@@ -357,28 +593,28 @@ exports.changePassword = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Invalid input format'
+        message: 'Invalid input format.'
       });
     }
 
-    if (newPassword.length < 8) {
+    if (!validatePassword(newPassword)) {
       return res.status(400).json({
         success: false,
-        message: 'New password must be at least 8 characters'
+        message: 'New password must be at least 8 characters.'
       });
     }
 
     if (newPassword !== confirmPassword) {
       return res.status(400).json({
         success: false,
-        message: 'New password and confirmation do not match'
+        message: 'New password and confirmation do not match.'
       });
     }
 
     if (currentPassword === newPassword) {
       return res.status(400).json({
         success: false,
-        message: 'New password must be different from current password'
+        message: 'New password must be different from current password.'
       });
     }
 
@@ -387,7 +623,7 @@ exports.changePassword = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'User not found'
+        message: 'User not found.'
       });
     }
 
@@ -399,13 +635,13 @@ exports.changePassword = async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Current password is incorrect'
+        message: 'Current password is incorrect.'
       });
     }
 
     user.password = await bcrypt.hash(newPassword, 12);
 
-    // Invalidate all previously issued tokens
+    // Invalidate all previously issued JWT tokens.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
@@ -416,137 +652,155 @@ exports.changePassword = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Change password error:', error.message);
+    console.error('Change password error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Server error while changing password'
+      message: 'Server error while changing password.'
     });
   }
 };
 
-// Forgot password - Send password reset email
-exports.forgotPassword = async (req, res) => {
-  try {
-    const { email } = req.body;
 
-    if (!email || typeof email !== 'string') {
+// FORGOT PASSWORD
+// POST /api/auth/forgot-password
+
+exports.forgotPassword = async (req, res) => {
+  // Reuse the central OTP service.
+  // The purpose is fixed here and cannot be supplied by the client.
+  req.body.purpose = VERIFICATION_PURPOSES.FORGOT_PASSWORD;
+
+  return otpController.sendOtp(req, res);
+};
+
+
+// RESET PASSWORD USING VERIFIED OTP
+// PATCH /api/auth/reset-password
+
+exports.resetPassword = async (req, res) => {
+  try {
+    const {
+      email,
+      verificationToken,
+      newPassword,
+      confirmPassword
+    } = req.body;
+
+    if (
+      !email ||
+      !verificationToken ||
+      !newPassword ||
+      !confirmPassword
+    ) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a valid email address'
+        message:
+          'Email, verification token, new password and confirm password are required.'
       });
     }
 
-    const cleanEmail = email.trim().toLowerCase();
+    if (
+      typeof email !== 'string' ||
+      typeof verificationToken !== 'string' ||
+      typeof newPassword !== 'string' ||
+      typeof confirmPassword !== 'string'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid input format.'
+      });
+    }
 
-    const successMessage =
-      'If an account exists with this email, a password reset link will be sent.';
+    const cleanEmail = normalizeEmail(email);
+
+    if (!isValidEmail(cleanEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.'
+      });
+    }
+
+    if (!validatePassword(newPassword)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Password must be at least 8 characters.'
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Passwords do not match.'
+      });
+    }
+
+    if (verificationToken.length < 32) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid verification token.'
+      });
+    }
+
+    const verificationTokenHash = hashValue(verificationToken);
+
+    // Atomically consume the one-time forgot-password proof.
+    const verifiedOtp = await OtpVerification.findOneAndDelete({
+      email: cleanEmail,
+      purpose: VERIFICATION_PURPOSES.FORGOT_PASSWORD,
+      verifiedAt: { $ne: null },
+      verificationTokenHash,
+      verificationExpiresAt: { $gt: new Date() }
+    });
+
+    if (!verifiedOtp) {
+      return res.status(403).json({
+        success: false,
+        message:
+          'Password reset verification is invalid, expired or already used. Please request a new OTP.'
+      });
+    }
 
     const user = await User.findOne({
       email: cleanEmail
-    });
+    }).select('+password');
 
-    // Do not reveal whether an email is registered
     if (!user) {
-      return res.status(200).json({
-        success: true,
-        message: successMessage
+      return res.status(404).json({
+        success: false,
+        message: 'Unable to reset password. Please request a new OTP.'
       });
     }
 
-    // Generate secure random token
-    const resetToken = crypto.randomBytes(32).toString('hex');
+    user.password = await bcrypt.hash(newPassword, 12);
 
-    // Hash token before storing in database
-    const hashedToken = crypto
-      .createHash('sha256')
-      .update(resetToken)
-      .digest('hex');
+    // Clear legacy reset-link fields if they exist.
+    user.resetPasswordToken = null;
+    user.resetPasswordExpires = null;
 
-    // Set token expiration to 15 minutes
-    user.resetPasswordToken = hashedToken;
-    user.resetPasswordExpires = new Date(
-      Date.now() + 15 * 60 * 1000
-    );
+    // Invalidate all existing JWT sessions and devices.
+    user.tokenVersion = (user.tokenVersion || 0) + 1;
 
-    await user.save({ validateBeforeSave: false });
-
-    const clientUrl = process.env.CLIENT_URL;
-
-    if (!clientUrl) {
-      throw new Error('CLIENT_URL is not configured');
-    }
-
-    const resetUrl =
-      `${clientUrl.replace(/\/$/, '')}/reset-password/${resetToken}`;
-
-    try {
-      await sendEmail({
-        to: user.email,
-        subject: 'MediFind Nepal - Password Reset Request',
-        html: `
-          <div style="font-family: Arial, sans-serif; line-height: 1.6;">
-            <h2>Password Reset Request</h2>
-
-            <p>Hello ${user.name},</p>
-
-            <p>
-              We received a request to reset your
-              MediFind Nepal account password.
-            </p>
-
-            <p>Click the button below to reset your password:</p>
-
-            <a href="${resetUrl}"
-               style="display:inline-block;
-               padding:12px 20px;
-               background-color:#2563eb;
-               color:#ffffff;
-               text-decoration:none;
-               border-radius:5px;">
-              Reset Password
-            </a>
-
-            <p>This link will expire in 15 minutes.</p>
-
-            <p>
-              If you did not request this password reset,
-              you can safely ignore this email.
-            </p>
-
-            <p>
-              Regards,<br />
-              MediFind Nepal Team
-            </p>
-          </div>
-        `
-      });
-
-    } catch (emailError) {
-      user.resetPasswordToken = null;
-      user.resetPasswordExpires = null;
-
-      await user.save({ validateBeforeSave: false });
-
-      throw emailError;
-    }
+    await user.save();
 
     return res.status(200).json({
       success: true,
-      message: successMessage
+      message: 'Password has been reset successfully. Please log in again.'
     });
 
   } catch (error) {
-    console.error('Forgot password error:', error.message);
+    console.error('Reset password error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Unable to process password reset request'
+      message: 'Failed to reset password. Please try again.'
     });
   }
 };
 
-// Logout authenticated user
+
+// LOGOUT
+// POST /api/auth/logout
+
 exports.logout = async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
@@ -554,11 +808,11 @@ exports.logout = async (req, res) => {
     if (!user) {
       return res.status(404).json({
         success: false,
-        message: 'User not found'
+        message: 'User not found.'
       });
     }
 
-    // Invalidate all previously issued tokens
+    // Invalidate all previously issued JWT tokens.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
@@ -569,97 +823,11 @@ exports.logout = async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Logout error:', error.message);
+    console.error('Logout error:', error);
 
     return res.status(500).json({
       success: false,
-      message: 'Server error during logout'
-    });
-  }
-};
-
-
-// Reset password using email token
-exports.resetPassword = async (req, res) => {
-  try {
-    const { token } = req.params;
-    const { newPassword, confirmPassword } = req.body;
-
-    if (
-      !token ||
-      !newPassword ||
-      !confirmPassword
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Token, new password and confirm password are required'
-      });
-    }
-
-    if (
-      typeof token !== 'string' ||
-      typeof newPassword !== 'string' ||
-      typeof confirmPassword !== 'string'
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid input format'
-      });
-    }
-
-    if (newPassword.length < 8) {
-      return res.status(400).json({
-        success: false,
-        message: 'Password must be at least 8 characters long'
-      });
-    }
-
-    if (newPassword !== confirmPassword) {
-      return res.status(400).json({
-        success: false,
-        message: 'Passwords do not match'
-      });
-    }
-
-    const hashedToken = crypto
-      .createHash('sha256')
-      .update(token)
-      .digest('hex');
-
-    const user = await User.findOne({
-      resetPasswordToken: hashedToken,
-      resetPasswordExpires: { $gt: Date.now() }
-    }).select('+resetPasswordToken +resetPasswordExpires');
-
-    if (!user) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid or expired password reset token'
-      });
-    }
-
-    user.password = await bcrypt.hash(newPassword, 12);
-
-    // Clear reset token after successful password reset
-    user.resetPasswordToken = null;
-    user.resetPasswordExpires = null;
-
-    // Invalidate all previously issued tokens
-    user.tokenVersion = (user.tokenVersion || 0) + 1;
-
-    await user.save();
-
-    return res.status(200).json({
-      success: true,
-      message: 'Password has been reset successfully. Please log in.'
-    });
-
-  } catch (error) {
-    console.error('Reset password error:', error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: 'Failed to reset password'
+      message: 'Server error during logout.'
     });
   }
 };

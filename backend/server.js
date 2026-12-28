@@ -1,3 +1,4 @@
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
@@ -20,15 +21,34 @@ const {
 
 const app = express();
 
+// Allow one or multiple frontend URLs from environment variables.
+const allowedOrigins = (
+  process.env.CLIENT_URL || 'http://localhost:5173'
+)
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
 // Middleware
-app.use(cors({
-  origin: process.env.CLIENT_URL || 'http://localhost:5173',
-  credentials: true
-}));
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header, such as Postman.
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true
+  })
+);
 
+// Request body parsing
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// HTTP request logging in development
 if (process.env.NODE_ENV === 'development') {
   app.use(morgan('dev'));
 }
@@ -63,11 +83,18 @@ app.use((err, req, res, next) => {
     return next(err);
   }
 
-  res.status(err.status || 500).json({
+  const statusCode = err.status || err.statusCode || 500;
+
+  res.status(statusCode).json({
     success: false,
-    message: err.status
-      ? err.message
-      : 'Internal server error'
+    message:
+      statusCode !== 500
+        ? err.message
+        : 'Internal server error',
+
+    ...(process.env.NODE_ENV === 'development' && {
+      error: err.message
+    })
   });
 });
 
@@ -76,16 +103,20 @@ const startServer = async () => {
   try {
     await connectDB();
 
-    console.log('Starting pharmacy application deadline scheduler...');
+    console.log(
+      'Starting pharmacy application deadline scheduler...'
+    );
+
     startApplicationDeadlineScheduler();
 
     const PORT = process.env.PORT || 5000;
 
     app.listen(PORT, () => {
       console.log(`MediFind Nepal server running on port ${PORT}`);
-      console.log(`Environment: ${process.env.NODE_ENV || 'development'}`);
+      console.log(
+        `Environment: ${process.env.NODE_ENV || 'development'}`
+      );
     });
-
   } catch (error) {
     console.error('Server startup failed:', error.message);
     process.exit(1);
@@ -93,3 +124,5 @@ const startServer = async () => {
 };
 
 startServer();
+
+module.exports = app;

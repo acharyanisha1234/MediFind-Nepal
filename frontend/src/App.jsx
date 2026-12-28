@@ -9,6 +9,7 @@ import {
 import Home from './pages/Home/Home';
 import Login from './pages/Auth/Login';
 import Register from './pages/Auth/Register';
+import ForgotPassword from './pages/Auth/ForgotPassword';
 
 import PatientDashboard from './pages/Patient/PatientDashboard';
 import AdminDashboard from './pages/Admin/AdminDashboard';
@@ -23,7 +24,6 @@ function ProtectedRoute({ allowedRoles, children }) {
   const token = localStorage.getItem('token');
   const role = localStorage.getItem('role');
 
-  // Redirect unauthenticated users to login
   if (!token) {
     return (
       <Navigate
@@ -34,7 +34,6 @@ function ProtectedRoute({ allowedRoles, children }) {
     );
   }
 
-  // Check user role
   if (!allowedRoles.includes(role)) {
     return <Navigate to="/" replace />;
   }
@@ -49,6 +48,10 @@ function App() {
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route
+        path="/forgot-password"
+        element={<ForgotPassword />}
+      />
 
       {/* Patient Dashboard */}
       <Route
