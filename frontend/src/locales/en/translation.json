@@ -1,4 +1,9 @@
+
 {
+  "language": {
+    "english": "English",
+    "nepali": "Nepali"
+  },
   "admin": {
     "dashboard": "ADMIN DASHBOARD",
     "welcome": "Welcome, Admin!",
@@ -11,6 +16,19 @@
     "systemDescription": "Monitor and manage the MediFind Nepal platform.",
     "adminPortal": "Admin Portal",
     "portalDescription": "Your administrator account is successfully logged in.",
-    "logout": "Logout"
+    "logout": "Logout",
+
+    "statisticsTitle": "Dashboard Statistics",
+    "statisticsDescription": "Overview of pharmacy registration applications.",
+    "totalApplications": "Total Applications",
+    "pendingApplications": "Pending Applications",
+    "underReviewApplications": "Under Review",
+    "approvedApplications": "Approved Applications",
+    "rejectedApplications": "Rejected Applications",
+    "overdueApplications": "Overdue Applications",
+    "managementTitle": "Management",
+    "refresh": "Refresh",
+    "tryAgain": "Try Again",
+    "statisticsError": "Unable to load dashboard statistics."
   }
 }

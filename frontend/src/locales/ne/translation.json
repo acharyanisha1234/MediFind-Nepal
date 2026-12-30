@@ -1,4 +1,9 @@
+
 {
+  "language": {
+    "english": "English",
+    "nepali": "नेपाली"
+  },
   "admin": {
     "dashboard": "प्रशासक ड्यासबोर्ड",
     "welcome": "स्वागत छ, प्रशासक!",
@@ -11,6 +16,19 @@
     "systemDescription": "MediFind Nepal प्लेटफर्मको अनुगमन तथा व्यवस्थापन गर्नुहोस्।",
     "adminPortal": "प्रशासक पोर्टल",
     "portalDescription": "तपाईंको प्रशासक खाता सफलतापूर्वक लगइन भएको छ।",
-    "logout": "लगआउट"
+    "logout": "लगआउट",
+
+    "statisticsTitle": "ड्यासबोर्ड तथ्याङ्क",
+    "statisticsDescription": "फार्मेसी दर्ता आवेदनहरूको विवरण।",
+    "totalApplications": "कुल आवेदनहरू",
+    "pendingApplications": "बाँकी आवेदनहरू",
+    "underReviewApplications": "समीक्षामा रहेका आवेदनहरू",
+    "approvedApplications": "स्वीकृत आवेदनहरू",
+    "rejectedApplications": "अस्वीकृत आवेदनहरू",
+    "overdueApplications": "समयसीमा नाघेका आवेदनहरू",
+    "managementTitle": "व्यवस्थापन",
+    "refresh": "रिफ्रेस गर्नुहोस्",
+    "tryAgain": "पुनः प्रयास गर्नुहोस्",
+    "statisticsError": "ड्यासबोर्ड तथ्याङ्क लोड गर्न सकिएन।"
   }
 }
