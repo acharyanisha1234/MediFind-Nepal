@@ -17,7 +17,6 @@
     "adminPortal": "Admin Portal",
     "portalDescription": "Your administrator account is successfully logged in.",
     "logout": "Logout",
-
     "statisticsTitle": "Dashboard Statistics",
     "statisticsDescription": "Overview of pharmacy registration applications.",
     "totalApplications": "Total Applications",
@@ -29,6 +28,17 @@
     "managementTitle": "Management",
     "refresh": "Refresh",
     "tryAgain": "Try Again",
-    "statisticsError": "Unable to load dashboard statistics."
+    "statisticsError": "Unable to load dashboard statistics.",
+    "newApplications": "New Pharmacy Applications",
+    "newApplicationsDescription": "Recently submitted pharmacy registration applications.",
+    "noNewApplications": "No New Applications",
+    "noNewApplicationsDescription": "There are currently no pending pharmacy applications.",
+    "pendingBadge": "Pending",
+    "owner": "Owner",
+    "submittedOn": "Submitted on",
+    "reviewApplication": "Review Application",
+    "applicationsError": "Unable to load pharmacy applications.",
+    "refreshApplications": "Refresh Applications",
+    "registrationNumber": "Registration Number"
   }
 }

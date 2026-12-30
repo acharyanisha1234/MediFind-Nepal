@@ -17,7 +17,6 @@
     "adminPortal": "प्रशासक पोर्टल",
     "portalDescription": "तपाईंको प्रशासक खाता सफलतापूर्वक लगइन भएको छ।",
     "logout": "लगआउट",
-
     "statisticsTitle": "ड्यासबोर्ड तथ्याङ्क",
     "statisticsDescription": "फार्मेसी दर्ता आवेदनहरूको विवरण।",
     "totalApplications": "कुल आवेदनहरू",
@@ -29,6 +28,17 @@
     "managementTitle": "व्यवस्थापन",
     "refresh": "रिफ्रेस गर्नुहोस्",
     "tryAgain": "पुनः प्रयास गर्नुहोस्",
-    "statisticsError": "ड्यासबोर्ड तथ्याङ्क लोड गर्न सकिएन।"
+    "statisticsError": "ड्यासबोर्ड तथ्याङ्क लोड गर्न सकिएन।",
+    "newApplications": "नयाँ फार्मेसी आवेदनहरू",
+    "newApplicationsDescription": "हालै पेश गरिएका फार्मेसी दर्ता आवेदनहरू।",
+    "noNewApplications": "नयाँ आवेदन छैन",
+    "noNewApplicationsDescription": "हाल कुनै बाँकी फार्मेसी आवेदन छैन।",
+    "pendingBadge": "बाँकी",
+    "owner": "सञ्चालक",
+    "submittedOn": "पेश गरिएको मिति",
+    "reviewApplication": "आवेदन समीक्षा गर्नुहोस्",
+    "applicationsError": "फार्मेसी आवेदनहरू लोड गर्न सकिएन।",
+    "refreshApplications": "आवेदनहरू रिफ्रेस गर्नुहोस्",
+    "registrationNumber": "दर्ता नम्बर"
   }
 }
