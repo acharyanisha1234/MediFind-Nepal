@@ -1,4 +1,3 @@
-
 const express = require('express');
 
 const {
@@ -8,7 +7,11 @@ const {
   getPharmacyDocuments,
   getAllPharmacyApplications,
   getDashboardStatistics,
-  markApplicationUnderReview
+  markApplicationUnderReview,
+  getAllPatients,
+  updatePatientStatus,
+  getRegisteredPharmacies,
+  updatePharmacyAccountStatus
 } = require('../controllers/adminController');
 
 const {
@@ -18,59 +21,68 @@ const {
 
 const router = express.Router();
 
-// Get all pharmacy applications with status filter and pagination
-router.get(
-  '/pharmacies',
-  verifyToken,
-  authorizeRoles('admin'),
-  getAllPharmacyApplications
-);
+// All routes in this file require an authenticated admin.
+router.use(verifyToken);
+router.use(authorizeRoles('admin'));
 
-// Get pending pharmacy applications only
-router.get(
-  '/pharmacies/pending',
-  verifyToken,
-  authorizeRoles('admin'),
-  getPendingApplications
-);
-
-// Get admin dashboard statistics
+// Dashboard statistics.
 router.get(
   '/dashboard/statistics',
-  verifyToken,
-  authorizeRoles('admin'),
   getDashboardStatistics
 );
 
-// Mark a pending pharmacy application as under review
+// Patient management.
+router.get(
+  '/patients',
+  getAllPatients
+);
+
+router.patch(
+  '/patients/:userId/status',
+  updatePatientStatus
+);
+
+// Pharmacy account management.
+// Only approved pharmacy applications are included.
+router.get(
+  '/pharmacies/registered',
+  getRegisteredPharmacies
+);
+
+router.patch(
+  '/pharmacies/accounts/:userId/status',
+  updatePharmacyAccountStatus
+);
+
+// Pharmacy application management.
+router.get(
+  '/pharmacies',
+  getAllPharmacyApplications
+);
+
+router.get(
+  '/pharmacies/pending',
+  getPendingApplications
+);
+
 router.patch(
   '/pharmacies/:applicationId/review',
-  verifyToken,
-  authorizeRoles('admin'),
   markApplicationUnderReview
 );
 
-// Approve a pharmacy application
 router.patch(
   '/pharmacies/:applicationId/approve',
-  verifyToken,
-  authorizeRoles('admin'),
   approvePharmacy
 );
 
-// Reject a pharmacy application with a reason
 router.patch(
   '/pharmacies/:applicationId/reject',
-  verifyToken,
-  authorizeRoles('admin'),
   rejectPharmacy
 );
 
-// Retrieve pharmacy application documents securely
+// Secure pharmacy application document access.
 router.get(
   '/pharmacies/:applicationId/documents',
-  verifyToken,
-  authorizeRoles('admin'),
   getPharmacyDocuments
 );
 
