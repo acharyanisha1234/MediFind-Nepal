@@ -22,12 +22,13 @@ import {
   MapPin,
   Hash,
   Pill,
-  FileText,
   BarChart3,
   Menu,
   X,
   HelpCircle,
-  LogOut
+  LogOut,
+  Activity,
+  FileText
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -63,7 +64,6 @@ const AdminDashboard = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
     localStorage.removeItem('rememberMe');
-
     navigate('/login');
   };
 
@@ -94,17 +94,13 @@ const AdminDashboard = () => {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || t('admin.statisticsError')
-        );
+        throw new Error(result.message || t('admin.statisticsError'));
       }
 
       setStatistics(result.data);
-
     } catch (err) {
       console.error('Dashboard statistics error:', err);
       setError(err.message || t('admin.statisticsError'));
-
     } finally {
       setLoading(false);
     }
@@ -137,21 +133,15 @@ const AdminDashboard = () => {
       const result = await response.json();
 
       if (!response.ok || !result.success) {
-        throw new Error(
-          result.message || t('admin.applicationsError')
-        );
+        throw new Error(result.message || t('admin.applicationsError'));
       }
 
       setPendingApplications(
         Array.isArray(result.data) ? result.data : []
       );
-
     } catch (err) {
       console.error('Pending applications error:', err);
-      setApplicationsError(
-        err.message || t('admin.applicationsError')
-      );
-
+      setApplicationsError(err.message || t('admin.applicationsError'));
     } finally {
       setApplicationsLoading(false);
     }
@@ -181,53 +171,59 @@ const AdminDashboard = () => {
     setLastChecked(new Date());
   };
 
-  // Dashboard statistics
+  // Statistics cards
   const statisticsCards = [
     {
       title: t('admin.totalApplications'),
       value: statistics.totalApplications,
       icon: ClipboardList,
       color: 'text-slate-700',
-      background: 'bg-slate-100'
+      background: 'bg-slate-100',
+      border: 'border-slate-200'
     },
     {
       title: t('admin.pendingApplications'),
       value: statistics.pendingApplications,
       icon: Clock,
       color: 'text-amber-600',
-      background: 'bg-amber-50'
+      background: 'bg-amber-50',
+      border: 'border-amber-100'
     },
     {
       title: t('admin.underReviewApplications'),
       value: statistics.underReviewApplications,
       icon: RefreshCw,
       color: 'text-blue-600',
-      background: 'bg-blue-50'
+      background: 'bg-blue-50',
+      border: 'border-blue-100'
     },
     {
       title: t('admin.approvedApplications'),
       value: statistics.approvedApplications,
       icon: CheckCircle,
       color: 'text-green-600',
-      background: 'bg-green-50'
+      background: 'bg-green-50',
+      border: 'border-green-100'
     },
     {
       title: t('admin.rejectedApplications'),
       value: statistics.rejectedApplications,
       icon: XCircle,
       color: 'text-red-600',
-      background: 'bg-red-50'
+      background: 'bg-red-50',
+      border: 'border-red-100'
     },
     {
       title: t('admin.overdueApplications'),
       value: statistics.overdueApplications,
       icon: AlertTriangle,
       color: 'text-orange-600',
-      background: 'bg-orange-50'
+      background: 'bg-orange-50',
+      border: 'border-orange-100'
     }
   ];
 
-  // Dashboard modules
+  // System modules
   const dashboardModules = [
     {
       title: t('admin.pharmacyApplications'),
@@ -239,21 +235,43 @@ const AdminDashboard = () => {
       available: true
     },
     {
+      title: t('admin.pharmacyManagement'),
+      description: t('admin.pharmacyManagementDescription'),
+      icon: ShieldCheck,
+      color: 'text-teal-600',
+      background: 'bg-teal-50',
+      available: false
+    },
+    {
       title: t('admin.userManagement'),
       description: t('admin.userDescription'),
       icon: Users,
       color: 'text-green-600',
       background: 'bg-green-50',
-      link: '#user-management',
       available: false
     },
     {
-      title: t('admin.systemManagement'),
-      description: t('admin.systemDescription'),
-      icon: Settings,
+      title: t('admin.medicineManagement'),
+      description: t('admin.medicineManagementDescription'),
+      icon: Pill,
       color: 'text-purple-600',
       background: 'bg-purple-50',
-      link: '#settings',
+      available: false
+    },
+    {
+      title: t('admin.reports'),
+      description: t('admin.reportsDescription'),
+      icon: BarChart3,
+      color: 'text-orange-600',
+      background: 'bg-orange-50',
+      available: false
+    },
+    {
+      title: t('admin.settings'),
+      description: t('admin.settingsDescription'),
+      icon: Settings,
+      color: 'text-slate-600',
+      background: 'bg-slate-100',
       available: false
     }
   ];
@@ -342,10 +360,7 @@ const AdminDashboard = () => {
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-
-        {/* Sidebar Logo */}
         <div className="flex h-20 items-center justify-between border-b border-gray-100 px-5">
-
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-50">
               <ShieldCheck className="h-6 w-6 text-[#0B6E5B]" />
@@ -355,7 +370,6 @@ const AdminDashboard = () => {
               <h1 className="text-base font-bold text-gray-900">
                 MediFind Nepal
               </h1>
-
               <p className="text-xs text-gray-500">
                 {t('admin.adminPortal')}
               </p>
@@ -370,12 +384,9 @@ const AdminDashboard = () => {
           >
             <X className="h-5 w-5" />
           </button>
-
         </div>
 
-        {/* Sidebar Navigation */}
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-6">
-
           <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-gray-400">
             {t('admin.navigation')}
           </p>
@@ -395,17 +406,13 @@ const AdminDashboard = () => {
                 }`}
               >
                 <Icon className="h-5 w-5 shrink-0" />
-
                 <span>{item.label}</span>
               </a>
             );
           })}
-
         </nav>
 
-        {/* Sidebar Footer */}
         <div className="border-t border-gray-100 p-4">
-
           <div className="mb-3 flex items-center gap-3 rounded-lg bg-gray-50 p-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-full bg-teal-100">
               <ShieldCheck className="h-5 w-5 text-teal-700" />
@@ -415,7 +422,6 @@ const AdminDashboard = () => {
               <p className="truncate text-sm font-semibold text-gray-800">
                 {t('admin.adminPortal')}
               </p>
-
               <p className="text-xs text-gray-500">
                 Administrator
               </p>
@@ -430,9 +436,7 @@ const AdminDashboard = () => {
             <LogOut className="h-5 w-5" />
             {t('admin.logout')}
           </button>
-
         </div>
-
       </aside>
 
       {/* Main Content */}
@@ -440,9 +444,7 @@ const AdminDashboard = () => {
 
         {/* Top Header */}
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-200 bg-white px-4 shadow-sm sm:px-6 lg:px-8">
-
           <div className="flex items-center gap-3">
-
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -452,19 +454,13 @@ const AdminDashboard = () => {
               <Menu className="h-5 w-5" />
             </button>
 
-            <div>
-              <h2 className="text-lg font-bold text-gray-900">
-                {t('admin.dashboard')}
-              </h2>
-            </div>
-
+            <h2 className="text-lg font-bold text-gray-900">
+              {t('admin.dashboard')}
+            </h2>
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4">
-
-            {/* Language Switcher */}
             <div className="flex items-center rounded-lg border border-gray-200 p-1">
-
               <button
                 type="button"
                 onClick={() => changeLanguage('en')}
@@ -488,7 +484,6 @@ const AdminDashboard = () => {
               >
                 ने
               </button>
-
             </div>
 
             <button
@@ -509,22 +504,17 @@ const AdminDashboard = () => {
                 {t('admin.logout')}
               </span>
             </button>
-
           </div>
-
         </header>
 
-        {/* Dashboard Body */}
         <main
           id="dashboard"
           className="mx-auto max-w-7xl px-4 py-7 sm:px-6 lg:px-8"
         >
 
           {/* Page Heading */}
-          <section className="mb-7">
-
+          <section className="mb-8">
             <div className="flex flex-wrap items-start justify-between gap-4">
-
               <div>
                 <p className="mb-1 text-sm font-medium text-[#0B6E5B]">
                   MediFind Nepal
@@ -550,41 +540,40 @@ const AdminDashboard = () => {
                     loading || applicationsLoading ? 'animate-spin' : ''
                   }`}
                 />
-
                 {t('admin.refresh')}
               </button>
-
             </div>
 
             <p className="mt-3 flex items-center gap-2 text-xs text-gray-500">
               <Clock className="h-3.5 w-3.5" />
-
               {t('admin.lastChecked')}:
-
               <span className="font-medium text-gray-700">
                 {formatLastChecked(lastChecked)}
               </span>
             </p>
-
           </section>
 
-          {/* Statistics */}
-          <section id="statistics" className="mb-9">
+          {/* Statistics Cards */}
+          <section id="statistics" className="mb-10">
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">
+                  {t('admin.statisticsTitle')}
+                </h2>
+                <p className="mt-1 text-sm text-gray-500">
+                  {t('admin.statisticsDescription')}
+                </p>
+              </div>
 
-            <div className="mb-4">
-              <h2 className="text-lg font-bold text-gray-900">
-                {t('admin.statisticsTitle')}
-              </h2>
-
-              <p className="mt-1 text-sm text-gray-500">
-                {t('admin.statisticsDescription')}
-              </p>
+              <div className="flex items-center gap-2 text-xs text-gray-500">
+                <Activity className="h-4 w-4 text-teal-600" />
+                {t('admin.liveOverview')}
+              </div>
             </div>
 
             {error && (
               <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
                 <p className="text-sm text-red-700">{error}</p>
-
                 <button
                   type="button"
                   onClick={refreshStatistics}
@@ -596,24 +585,21 @@ const AdminDashboard = () => {
             )}
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-
               {statisticsCards.map((card) => {
                 const Icon = card.icon;
 
                 return (
                   <div
                     key={card.title}
-                    className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    className={`rounded-xl border ${card.border} bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md`}
                   >
-
                     <div className="flex items-center justify-between">
-
                       <div className="min-w-0">
                         <p className="text-sm font-medium text-gray-600">
                           {card.title}
                         </p>
 
-                        <h3 className="mt-2 text-3xl font-bold text-gray-900">
+                        <h3 className="mt-3 text-3xl font-bold tracking-tight text-gray-900">
                           {loading ? (
                             <span className="inline-block h-9 w-14 animate-pulse rounded bg-gray-200" />
                           ) : (
@@ -624,24 +610,19 @@ const AdminDashboard = () => {
                         </h3>
                       </div>
 
-                      <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${card.background}`}>
-                        <Icon className={`h-5 w-5 ${card.color}`} />
+                      <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${card.background}`}>
+                        <Icon className={`h-6 w-6 ${card.color}`} strokeWidth={1.8} />
                       </div>
-
                     </div>
-
                   </div>
                 );
               })}
-
             </div>
-
           </section>
 
           {/* System Modules */}
-          <section id="modules" className="mb-9">
-
-            <div className="mb-4">
+          <section id="modules" className="mb-10">
+            <div className="mb-5">
               <h2 className="text-lg font-bold text-gray-900">
                 {t('admin.managementTitle')}
               </h2>
@@ -651,22 +632,20 @@ const AdminDashboard = () => {
               </p>
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-
+            <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {dashboardModules.map((module, index) => {
                 const Icon = module.icon;
 
                 return (
                   <div
                     key={index}
-                    className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    className="group rounded-xl border border-gray-200 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-md"
                   >
-
-                    <div className={`mb-4 flex h-12 w-12 items-center justify-center rounded-xl ${module.background}`}>
-                      <Icon className={`h-6 w-6 ${module.color}`} />
+                    <div className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${module.background}`}>
+                      <Icon className={`h-6 w-6 ${module.color}`} strokeWidth={1.8} />
                     </div>
 
-                    <h3 className="text-lg font-bold text-gray-900">
+                    <h3 className="text-base font-bold text-gray-900">
                       {module.title}
                     </h3>
 
@@ -677,32 +656,26 @@ const AdminDashboard = () => {
                     {module.available ? (
                       <a
                         href={module.link}
-                        className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#0B6E5B] hover:underline"
+                        className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-[#0B6E5B] hover:gap-3"
                       >
                         {t('admin.accessModule')}
                         <ArrowRight className="h-4 w-4" />
                       </a>
                     ) : (
-                      <span className="mt-4 inline-block text-xs font-medium text-gray-400">
+                      <span className="mt-5 inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-500">
                         {t('admin.comingSoon')}
                       </span>
                     )}
-
                   </div>
                 );
               })}
-
             </div>
-
           </section>
 
           {/* Recent Pharmacy Applications */}
-          <section id="applications" className="mb-9">
-
+          <section id="applications" className="mb-10">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-
               <div className="flex items-center gap-3">
-
                 <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50">
                   <Bell className="h-5 w-5 text-[#0B6E5B]" />
                 </div>
@@ -711,7 +684,6 @@ const AdminDashboard = () => {
                   <h2 className="text-lg font-bold text-gray-900">
                     {t('admin.newApplications')}
                   </h2>
-
                   <p className="mt-1 text-sm text-gray-500">
                     {t('admin.newApplicationsDescription')}
                   </p>
@@ -722,7 +694,6 @@ const AdminDashboard = () => {
                     {pendingApplications.length}
                   </span>
                 )}
-
               </div>
 
               <button
@@ -736,10 +707,8 @@ const AdminDashboard = () => {
                     applicationsLoading ? 'animate-spin' : ''
                   }`}
                 />
-
                 {t('admin.refreshApplications')}
               </button>
-
             </div>
 
             {applicationsError && (
@@ -769,7 +738,6 @@ const AdminDashboard = () => {
               </div>
             ) : !applicationsError && pendingApplications.length === 0 ? (
               <div className="rounded-xl border border-gray-200 bg-white px-6 py-10 text-center shadow-sm">
-
                 <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
                   <Bell className="h-6 w-6 text-gray-400" />
                 </div>
@@ -781,30 +749,23 @@ const AdminDashboard = () => {
                 <p className="mt-2 text-sm text-gray-500">
                   {t('admin.noNewApplicationsDescription')}
                 </p>
-
               </div>
             ) : (
               !applicationsError && (
                 <div className="space-y-4">
-
                   {pendingApplications.map((application) => (
                     <div
                       key={application.id}
                       className="rounded-xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:shadow-md"
                     >
-
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-
                         <div className="flex min-w-0 items-start gap-4">
-
                           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50">
                             <Building2 className="h-5 w-5 text-[#0B6E5B]" />
                           </div>
 
                           <div className="min-w-0">
-
                             <div className="flex flex-wrap items-center gap-2">
-
                               <h3 className="font-bold text-gray-900">
                                 {application.pharmacyName}
                               </h3>
@@ -812,7 +773,6 @@ const AdminDashboard = () => {
                               <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
                                 {t('admin.pendingBadge')}
                               </span>
-
                             </div>
 
                             <p className="mt-1 text-sm text-gray-600">
@@ -849,15 +809,12 @@ const AdminDashboard = () => {
 
                             <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                               <CalendarDays className="h-4 w-4" />
-
                               <span>
                                 {t('admin.submittedOn')}:{' '}
                                 {formatDate(application.submittedAt)}
                               </span>
                             </div>
-
                           </div>
-
                         </div>
 
                         <Link
@@ -867,23 +824,17 @@ const AdminDashboard = () => {
                           {t('admin.reviewApplication')}
                           <ArrowRight className="h-4 w-4" />
                         </Link>
-
                       </div>
-
                     </div>
                   ))}
-
                 </div>
               )
             )}
-
           </section>
 
           {/* Admin Information */}
           <section id="admin-info" className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-
             <div className="flex items-center gap-3">
-
               <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50">
                 <ShieldCheck className="h-6 w-6 text-[#0B6E5B]" />
               </div>
@@ -897,9 +848,7 @@ const AdminDashboard = () => {
                   {t('admin.portalDescription')}
                 </p>
               </div>
-
             </div>
-
           </section>
 
           <footer className="mt-8 border-t border-gray-200 py-5 text-center text-xs text-gray-400">
@@ -907,9 +856,7 @@ const AdminDashboard = () => {
           </footer>
 
         </main>
-
       </div>
-
     </div>
   );
 };

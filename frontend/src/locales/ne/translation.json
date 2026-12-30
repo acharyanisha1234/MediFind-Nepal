@@ -1,4 +1,3 @@
-
 {
   "language": {
     "english": "English",
@@ -39,6 +38,7 @@
     "reviewApplication": "आवेदन समीक्षा गर्नुहोस्",
     "applicationsError": "फार्मेसी आवेदनहरू लोड गर्न सकिएन।",
     "refreshApplications": "आवेदनहरू रिफ्रेस गर्नुहोस्",
-    "registrationNumber": "दर्ता नम्बर"
+    "registrationNumber": "दर्ता नम्बर",
+    "lastChecked": "अन्तिम पटक जाँच गरिएको"
   }
 }

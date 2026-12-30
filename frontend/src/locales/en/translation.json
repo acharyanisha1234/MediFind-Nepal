@@ -1,4 +1,3 @@
-
 {
   "language": {
     "english": "English",
@@ -39,6 +38,7 @@
     "reviewApplication": "Review Application",
     "applicationsError": "Unable to load pharmacy applications.",
     "refreshApplications": "Refresh Applications",
-    "registrationNumber": "Registration Number"
+    "registrationNumber": "Registration Number",
+    "lastChecked": "Last checked"
   }
 }
