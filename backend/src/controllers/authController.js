@@ -1,3 +1,4 @@
+
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -439,8 +440,12 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Email verification is required.
-    if (user.isEmailVerified !== true) {
+    // Email verification is required for patients and pharmacies.
+    // Admin accounts do not require email verification.
+    if (
+      user.role !== 'admin' &&
+      user.isEmailVerified !== true
+    ) {
       return res.status(403).json({
         success: false,
         message: 'Please verify your email before logging in.'
