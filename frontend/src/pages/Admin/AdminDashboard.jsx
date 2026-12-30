@@ -1,193 +1,186 @@
 
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 
 const AdminDashboard = () => {
-  const navigate = useNavigate();
+  const [language, setLanguage] = useState('en');
+
+  const translations = {
+    en: {
+      dashboard: 'ADMIN DASHBOARD',
+      welcome: 'Welcome, Admin!',
+      description:
+        'Welcome to MediFind Nepal Admin Panel. Manage and monitor the platform from here.',
+      pharmacyApplications: 'Pharmacy Applications',
+      pharmacyDescription:
+        'Review and manage pharmacy registration applications.',
+      userManagement: 'User Management',
+      userDescription:
+        'Manage patient and pharmacy accounts.',
+      systemManagement: 'System Management',
+      systemDescription:
+        'Monitor and manage the MediFind Nepal platform.',
+      adminPortal: 'Admin Portal',
+      portalDescription:
+        'Your administrator account is successfully logged in.',
+      logout: 'Logout'
+    },
+
+    np: {
+      dashboard: 'प्रशासक ड्यासबोर्ड',
+      welcome: 'स्वागत छ, प्रशासक!',
+      description:
+        'MediFind Nepal प्रशासन प्यानलमा स्वागत छ। यहाँबाट प्लेटफर्म व्यवस्थापन र अनुगमन गर्नुहोस्।',
+      pharmacyApplications: 'फार्मेसी आवेदनहरू',
+      pharmacyDescription:
+        'फार्मेसी दर्ता आवेदनहरू समीक्षा तथा व्यवस्थापन गर्नुहोस्।',
+      userManagement: 'प्रयोगकर्ता व्यवस्थापन',
+      userDescription:
+        'बिरामी तथा फार्मेसी खाताहरू व्यवस्थापन गर्नुहोस्।',
+      systemManagement: 'प्रणाली व्यवस्थापन',
+      systemDescription:
+        'MediFind Nepal प्लेटफर्मको अनुगमन तथा व्यवस्थापन गर्नुहोस्।',
+      adminPortal: 'प्रशासक पोर्टल',
+      portalDescription:
+        'तपाईंको प्रशासक खाता सफलतापूर्वक लगइन भएको छ।',
+      logout: 'लगआउट'
+    }
+  };
+
+  const t = translations[language];
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
     localStorage.removeItem('rememberMe');
 
-    navigate('/login');
+    window.location.href = '/login';
   };
 
   return (
     <div className="min-h-screen bg-[#F4FAF8]">
 
       {/* Navbar */}
-      <nav className="flex items-center justify-between border-b border-gray-100 bg-white px-6 py-5 shadow-sm md:px-12">
+      <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-5 shadow-sm md:px-12">
 
-        <Link
-          to="/admin-dashboard"
-          className="text-xl font-bold text-[#0B6E5B]"
-        >
+        <h1 className="text-xl font-bold text-[#0B6E5B]">
           MediFind Nepal
-        </Link>
+        </h1>
 
-        <div className="flex items-center gap-4">
-          <span className="hidden text-sm font-medium text-gray-600 sm:block">
-            Administrator
-          </span>
+        <div className="flex items-center gap-3">
 
+          {/* Language Switcher */}
+          <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+
+            <button
+              type="button"
+              onClick={() => setLanguage('en')}
+              className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                language === 'en'
+                  ? 'bg-[#0B6E5B] text-white'
+                  : 'text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              English
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setLanguage('np')}
+              className={`rounded-md px-3 py-2 text-sm font-medium transition ${
+                language === 'np'
+                  ? 'bg-[#0B6E5B] text-white'
+                  : 'text-gray-600 hover:bg-gray-200'
+              }`}
+            >
+              नेपाली
+            </button>
+
+          </div>
+
+          {/* Logout */}
           <button
             onClick={handleLogout}
             className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
           >
-            Logout
+            {t.logout}
           </button>
-        </div>
 
+        </div>
       </nav>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-6 py-10">
+      <main className="mx-auto max-w-6xl px-6 py-10">
 
         {/* Welcome Section */}
-        <section className="rounded-2xl bg-[#0B6E5B] px-8 py-10 text-white">
+        <div className="rounded-2xl bg-[#0B6E5B] p-8 text-white">
 
-          <p className="mb-2 text-sm font-medium tracking-wide text-teal-100">
-            ADMIN DASHBOARD
+          <p className="mb-2 text-sm text-teal-100">
+            {t.dashboard}
           </p>
 
-          <h1 className="text-3xl font-bold md:text-4xl">
-            Welcome, Admin!
+          <h1 className="text-3xl font-bold">
+            {t.welcome}
           </h1>
 
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-teal-50">
-            Welcome to the MediFind Nepal Admin Panel.
-            Manage pharmacy applications and monitor platform
-            activities from one place.
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">
+            {t.description}
           </p>
 
-        </section>
+        </div>
 
-        {/* Dashboard Overview */}
-        <section className="mt-8">
+        {/* Overview Cards */}
+        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
 
-          <div className="mb-6">
-            <h2 className="text-xl font-bold text-gray-800">
-              Dashboard Overview
+          <div className="rounded-xl bg-white p-6 shadow-sm">
+
+            <h2 className="text-lg font-bold text-gray-800">
+              {t.pharmacyApplications}
             </h2>
 
-            <p className="mt-1 text-sm text-gray-500">
-              Overview of your administrator workspace.
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              {t.pharmacyDescription}
             </p>
-          </div>
-
-          <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-
-            {/* Pharmacy Applications */}
-            <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-teal-50 text-[#0B6E5B]">
-
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-6 w-6"
-                >
-                  <path d="M3 21h18" />
-                  <path d="M5 21V7l8-4 6 4v14" />
-                  <path d="M9 21v-6h6v6" />
-                  <path d="M9 10h.01M15 10h.01" />
-                </svg>
-
-              </div>
-
-              <h3 className="font-bold text-gray-800">
-                Pharmacy Applications
-              </h3>
-
-              <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                Review and manage pharmacy registration applications.
-              </p>
-
-            </div>
-
-            {/* Platform Management */}
-            <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-blue-50 text-blue-700">
-
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-6 w-6"
-                >
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                  <circle cx="10" cy="7" r="4" />
-                  <path d="M20 8v6M23 11h-6" />
-                </svg>
-
-              </div>
-
-              <h3 className="font-bold text-gray-800">
-                User Management
-              </h3>
-
-              <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                Manage and monitor platform user accounts.
-              </p>
-
-            </div>
-
-            {/* System Management */}
-            <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
-
-              <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-purple-50 text-purple-700">
-
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="h-6 w-6"
-                >
-                  <circle cx="12" cy="12" r="3" />
-                  <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-1.7 2.94-.08-.02a1.7 1.7 0 0 0-1.7.34l-.06.06h-3.4l-.06-.06a1.7 1.7 0 0 0-1.7-.34l-.08.02-1.7-2.94.06-.06A1.7 1.7 0 0 0 9.72 15l-.08-.02v-3.4l.08-.02a1.7 1.7 0 0 0-.34-1.88l-.06-.06 1.7-2.94.08.02a1.7 1.7 0 0 0 1.7-.34l.06-.06h3.4l.06.06a1.7 1.7 0 0 0 1.7.34l.08-.02 1.7 2.94-.06.06a1.7 1.7 0 0 0-.34 1.88l.08.02v3.4z" />
-                </svg>
-
-              </div>
-
-              <h3 className="font-bold text-gray-800">
-                System Management
-              </h3>
-
-              <p className="mt-2 text-sm leading-relaxed text-gray-500">
-                Monitor and manage the MediFind Nepal platform.
-              </p>
-
-            </div>
 
           </div>
 
-        </section>
+          <div className="rounded-xl bg-white p-6 shadow-sm">
 
-        {/* Admin Information */}
-        <section className="mt-8 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+            <h2 className="text-lg font-bold text-gray-800">
+              {t.userManagement}
+            </h2>
 
-          <h2 className="font-bold text-gray-800">
-            Administrator Workspace
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              {t.userDescription}
+            </p>
+
+          </div>
+
+          <div className="rounded-xl bg-white p-6 shadow-sm">
+
+            <h2 className="text-lg font-bold text-gray-800">
+              {t.systemManagement}
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              {t.systemDescription}
+            </p>
+
+          </div>
+
+        </div>
+
+        {/* Admin Portal */}
+        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+
+          <h2 className="text-lg font-bold text-gray-800">
+            {t.adminPortal}
           </h2>
 
-          <p className="mt-2 text-sm leading-relaxed text-gray-500">
-            Use the administrator dashboard to review pharmacy
-            registration requests and oversee the MediFind Nepal
-            platform.
+          <p className="mt-2 text-sm text-gray-500">
+            {t.portalDescription}
           </p>
 
-        </section>
+        </div>
 
       </main>
 
