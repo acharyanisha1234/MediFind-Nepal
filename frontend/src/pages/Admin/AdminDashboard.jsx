@@ -16,7 +16,10 @@ import {
   ClipboardList,
   Bell,
   ArrowRight,
-  CalendarDays
+  CalendarDays,
+  Phone,
+  MapPin,
+  Hash
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -150,6 +153,7 @@ const AdminDashboard = () => {
     fetchPendingApplications();
   }, [fetchDashboardStatistics, fetchPendingApplications]);
 
+  // Refresh both dashboard sections
   const refreshDashboard = () => {
     fetchDashboardStatistics();
     fetchPendingApplications();
@@ -434,13 +438,38 @@ const AdminDashboard = () => {
 
             </div>
 
+            {/* Refresh pending applications */}
+            <button
+              type="button"
+              onClick={fetchPendingApplications}
+              disabled={applicationsLoading}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <RefreshCw
+                className={`h-4 w-4 ${
+                  applicationsLoading ? 'animate-spin' : ''
+                }`}
+              />
+
+              {t('admin.refreshApplications')}
+            </button>
+
           </div>
 
           {applicationsError && (
-            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
               <p className="text-sm text-red-700">
                 {applicationsError}
               </p>
+
+              <button
+                type="button"
+                onClick={fetchPendingApplications}
+                disabled={applicationsLoading}
+                className="text-sm font-semibold text-red-700 underline disabled:opacity-50"
+              >
+                {t('admin.tryAgain')}
+              </button>
             </div>
           )}
 
@@ -469,74 +498,103 @@ const AdminDashboard = () => {
 
             </div>
           ) : (
-            <div className="space-y-4">
+            !applicationsError && (
+              <div className="space-y-4">
 
-              {pendingApplications.map((application) => (
-                <div
-                  key={application.id}
-                  className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:shadow-md"
-                >
+                {pendingApplications.map((application) => (
+                  <div
+                    key={application.id}
+                    className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:shadow-md"
+                  >
 
-                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 
-                    <div className="flex items-start gap-4">
+                      <div className="flex items-start gap-4">
 
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50">
-                        <Building2 className="h-5 w-5 text-[#0B6E5B]" />
-                      </div>
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50">
+                          <Building2 className="h-5 w-5 text-[#0B6E5B]" />
+                        </div>
 
-                      <div className="min-w-0">
+                        <div className="min-w-0">
 
-                        <div className="flex flex-wrap items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
 
-                          <h3 className="font-bold text-gray-800">
-                            {application.pharmacyName}
-                          </h3>
+                            <h3 className="font-bold text-gray-800">
+                              {application.pharmacyName}
+                            </h3>
 
-                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
-                            {t('admin.pendingBadge')}
-                          </span>
+                            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                              {t('admin.pendingBadge')}
+                            </span>
+
+                          </div>
+
+                          <p className="mt-1 text-sm text-gray-600">
+                            {t('admin.owner')}: {application.ownerName}
+                          </p>
+
+                          <p className="mt-1 break-all text-sm text-gray-500">
+                            {application.email}
+                          </p>
+
+                          {/* Phone Number */}
+                          {application.phone && (
+                            <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
+                              <Phone className="h-4 w-4 shrink-0" />
+                              <span>{application.phone}</span>
+                            </div>
+                          )}
+
+                          {/* Pharmacy Address */}
+                          {application.address && (
+                            <div className="mt-2 flex items-start gap-2 text-sm text-gray-500">
+                              <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                              <span>{application.address}</span>
+                            </div>
+                          )}
+
+                          {/* Registration Number */}
+                          {application.registrationNumber && (
+                            <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
+                              <Hash className="h-4 w-4 shrink-0" />
+                              <span>
+                                {t('admin.registrationNumber')}:{' '}
+                                {application.registrationNumber}
+                              </span>
+                            </div>
+                          )}
+
+                          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+
+                            <CalendarDays className="h-4 w-4" />
+
+                            <span>
+                              {t('admin.submittedOn')}:{' '}
+                              {formatDate(application.submittedAt)}
+                            </span>
+
+                          </div>
 
                         </div>
 
-                        <p className="mt-1 text-sm text-gray-600">
-                          {t('admin.owner')}: {application.ownerName}
-                        </p>
-
-                        <p className="mt-1 break-all text-sm text-gray-500">
-                          {application.email}
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-
-                          <CalendarDays className="h-4 w-4" />
-
-                          <span>
-                            {t('admin.submittedOn')}:{' '}
-                            {formatDate(application.submittedAt)}
-                          </span>
-
-                        </div>
-
                       </div>
+
+                      <Link
+                        to={`/admin/pharmacy-applications/${application.id}`}
+                        className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-[#0B6E5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#095747]"
+                      >
+                        {t('admin.reviewApplication')}
+
+                        <ArrowRight className="h-4 w-4" />
+                      </Link>
 
                     </div>
 
-                    <Link
-                      to={`/admin/pharmacy-applications/${application.id}`}
-                      className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-[#0B6E5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#095747]"
-                    >
-                      {t('admin.reviewApplication')}
-
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-
                   </div>
+                ))}
 
-                </div>
-              ))}
-
-            </div>
+              </div>
+            )
           )}
 
         </section>
