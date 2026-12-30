@@ -1,616 +1,1296 @@
-import { useState } from 'react';
+import { useEffect, useState, useCallback, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
-// Reusable icon component
-const Icon = ({ name, className = 'h-5 w-5' }) => {
-  const icons = {
-    plus: 'M12 3v18M3 12h18',
-    arrow: 'M5 12h14M12 5l7 7-7 7',
-    upload: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12',
-    search: 'M11 11m-8 0a8 8 0 1 0 16 0a8 8 0 1 0-16 0M21 21l-4.35-4.35',
-    hospital: 'M3 21h18M5 21V7l7-4 7 4v14M12 9v6M9 12h6',
-    shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10',
-    check: 'M20 6L9 17l-5-5',
-    location: 'M20 10c0 7-8 12-8 12S4 17 4 10a8 8 0 1 1 16 0ZM12 10h.01',
-    document: 'M4 7V4h16v3M9 20h6M12 4v16',
-    pharmacy: 'M6 2h12l3 4v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6l3-4ZM3 6h18',
-    reservation: 'M6 2h12l3 4v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6l3-4ZM3 6h18M8 10a4 4 0 0 0 8 0',
-    email: 'M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2ZM22 6l-10 7L2 6',
-  };
+import {
+  LayoutDashboard,
+  Building2,
+  Users,
+  Settings,
+  ShieldCheck,
+  Clock,
+  CheckCircle,
+  XCircle,
+  AlertTriangle,
+  RefreshCw,
+  ClipboardList,
+  ArrowRight,
+  CalendarDays,
+  Phone,
+  MapPin,
+  Hash,
+  Pill,
+  BarChart3,
+  Menu,
+  X,
+  LogOut,
+  ChevronRight,
+  Activity,
+  FileCheck2,
+  UserCheck,
+  UserX,
+  Store,
+  Search,
+  Bell,
+} from 'lucide-react';
 
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-      aria-hidden="true"
-    >
-      <path d={icons[name] || icons.check} />
-    </svg>
-  );
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+
+const INITIAL_STATISTICS = {
+  totalApplications: 0,
+  pendingApplications: 0,
+  underReviewApplications: 0,
+  approvedApplications: 0,
+  rejectedApplications: 0,
+  overdueApplications: 0,
+  totalPatients: 0,
+  activePatients: 0,
+  suspendedPatients: 0,
+  totalPharmacies: 0,
+  activePharmacies: 0,
+  suspendedPharmacies: 0,
 };
 
-const journeySteps = [
-  {
-    icon: 'upload',
-    title: 'Upload Prescription',
-    description: 'Add a clear image of your prescription to get started.',
-  },
-  {
-    icon: 'document',
-    title: 'Review Extracted Details',
-    description: 'Check the medicine names, strengths and quantities.',
-  },
-  {
-    icon: 'shield',
-    title: 'Pharmacist Verification',
-    description: "Send unclear entries for a qualified pharmacist's review.",
-  },
-  {
-    icon: 'search',
-    title: 'Find & Compare',
-    description: 'Compare listed prices and stock across pharmacies.',
-  },
-  {
-    icon: 'reservation',
-    title: 'Request a Reservation',
-    description: 'Send a request and track its status before collection.',
-  },
-];
-
-const platformFeatures = [
-  {
-    icon: 'document',
-    title: 'Prescription OCR Processing',
-    description: 'Turn an image into a draft list of possible medicine details.',
-    action: 'upload',
-  },
-  {
-    icon: 'shield',
-    title: 'Patient & Pharmacist Verification',
-    description: 'Review every result and route unclear entries to a pharmacist.',
-    action: 'upload',
-  },
-  {
-    icon: 'search',
-    title: 'Medicine Search & Generic Information',
-    description: 'Explore medicines by name, strength and active ingredient.',
-    action: 'search',
-  },
-  {
-    icon: 'pharmacy',
-    title: 'Pharmacy Price & Availability',
-    description: 'Compare listed prices in NPR and see when stock was last updated.',
-    action: 'search',
-  },
-  {
-    icon: 'reservation',
-    title: 'Medicine Reservation',
-    description: 'Request collection and follow your reservation status.',
-    action: 'search',
-  },
-];
-
-const Home = () => {
+const AdminDashboard = () => {
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+
+  const [statistics, setStatistics] = useState(INITIAL_STATISTICS);
+  const [pendingApplications, setPendingApplications] = useState([]);
+
+  const [loading, setLoading] = useState(true);
+  const [applicationsLoading, setApplicationsLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const [error, setError] = useState('');
+  const [lastChecked, setLastChecked] = useState(null);
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('dashboard');
   const [searchTerm, setSearchTerm] = useState('');
 
-  // Redirect users according to their login status and role
-  const handleUploadPrescription = () => {
-    const token = localStorage.getItem('token');
-    const role = localStorage.getItem('role');
+  const currentLanguage = i18n.language?.startsWith('ne') ? 'ne' : 'en';
 
+  const token = localStorage.getItem('token');
+
+  // Helper: translation with fallback so raw keys never show
+  const tr = (key, fallback) => {
+    const value = t(key);
+    return value === key ? fallback : value;
+  };
+
+  // --------------------------------------------------
+  // LANGUAGE
+  // --------------------------------------------------
+
+  const changeLanguage = (language) => {
+    i18n.changeLanguage(language);
+    localStorage.setItem('appLanguage', language);
+  };
+
+  // --------------------------------------------------
+  // LOGOUT
+  // --------------------------------------------------
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('role');
+    localStorage.removeItem('rememberMe');
+
+    navigate('/login');
+  };
+
+  // --------------------------------------------------
+  // AUTH HEADERS
+  // --------------------------------------------------
+
+  const getHeaders = () => ({
+    Authorization: `Bearer ${token}`,
+    'Content-Type': 'application/json',
+  });
+
+  // --------------------------------------------------
+  // FETCH DASHBOARD STATISTICS
+  // --------------------------------------------------
+
+  const fetchDashboardStatistics = useCallback(async () => {
+    const response = await fetch(
+      `${API_BASE_URL}/admin/dashboard/statistics`,
+      {
+        method: 'GET',
+        headers: getHeaders(),
+      }
+    );
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || tr('admin.statisticsError', 'Failed to load statistics')
+      );
+    }
+
+    if (result.data) {
+      setStatistics((previous) => ({
+        ...previous,
+        ...result.data,
+      }));
+    }
+  }, [token, t]);
+
+  // --------------------------------------------------
+  // FETCH PENDING PHARMACY APPLICATIONS
+  // --------------------------------------------------
+
+  const fetchPendingApplications = useCallback(async () => {
+    try {
+      setApplicationsLoading(true);
+
+      const response = await fetch(
+        `${API_BASE_URL}/admin/pharmacies/pending`,
+        {
+          method: 'GET',
+          headers: getHeaders(),
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || tr('admin.applicationsError', 'Failed to load applications')
+        );
+      }
+
+      const applications =
+        result.data?.applications ||
+        result.data ||
+        result.applications ||
+        [];
+
+      setPendingApplications(
+        Array.isArray(applications) ? applications : []
+      );
+    } finally {
+      setApplicationsLoading(false);
+    }
+  }, [token, t]);
+
+  // --------------------------------------------------
+  // REFRESH DASHBOARD
+  // --------------------------------------------------
+
+  const refreshDashboard = useCallback(async () => {
+    try {
+      setError('');
+      setRefreshing(true);
+
+      await Promise.all([
+        fetchDashboardStatistics(),
+        fetchPendingApplications(),
+      ]);
+
+      setLastChecked(new Date());
+    } catch (err) {
+      console.error('Dashboard refresh error:', err);
+      setError(err.message || tr('admin.refreshError', 'Failed to refresh dashboard'));
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  }, [fetchDashboardStatistics, fetchPendingApplications, t]);
+
+  useEffect(() => {
     if (!token) {
-      navigate('/register', {
-        state: {
-          message: 'Please register or login first to upload a prescription.',
-        },
-      });
+      navigate('/login');
       return;
     }
 
-    if (role === 'patient') {
-      navigate('/patient-dashboard');
-    } else if (role === 'pharmacy') {
-      navigate('/pharmacy-dashboard');
-    } else if (role === 'admin') {
-      navigate('/admin-dashboard');
-    } else {
-      navigate('/login');
-    }
+    refreshDashboard();
+  }, [token, navigate, refreshDashboard]);
+
+  // --------------------------------------------------
+  // FORMATTING HELPERS
+  // --------------------------------------------------
+
+  const formatNumber = (number) => {
+    return new Intl.NumberFormat(
+      currentLanguage === 'ne' ? 'ne-NP' : 'en-US'
+    ).format(number || 0);
   };
 
-  // Search medicines
-  const handleSearch = (event) => {
-    event.preventDefault();
+  const formatDate = (date) => {
+    if (!date) return '—';
 
-    const query = searchTerm.trim();
-
-    if (query) {
-      navigate(`/find-medicines?search=${encodeURIComponent(query)}`);
-    } else {
-      navigate('/find-medicines');
-    }
+    return new Date(date).toLocaleDateString(
+      currentLanguage === 'ne' ? 'ne-NP' : 'en-US',
+      {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      }
+    );
   };
 
-  const handleFeatureAction = (action) => {
-    if (action === 'upload') {
-      handleUploadPrescription();
-    } else {
-      navigate('/find-medicines');
-    }
+  const formatTime = (date) => {
+    if (!date) return '';
+
+    return new Date(date).toLocaleTimeString(
+      currentLanguage === 'ne' ? 'ne-NP' : 'en-US',
+      {
+        hour: '2-digit',
+        minute: '2-digit',
+      }
+    );
   };
 
-  return (
-    <div className="min-h-screen bg-white text-gray-800">
+  // --------------------------------------------------
+  // ACCOUNT STATISTICS CARDS
+  // --------------------------------------------------
 
-      {/* Navigation Bar */}
-      <nav className="sticky top-0 z-50 border-b border-gray-100 bg-white px-6 py-4 md:px-12">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
+  const accountCards = [
+    {
+      title: tr('admin.totalPatients', 'Total Patients'),
+      value: statistics.totalPatients,
+      icon: Users,
+      description: tr('admin.registeredAccounts', 'Registered accounts'),
+      iconClass: 'bg-teal-50 text-[#0B6E5B]',
+      borderClass: 'border-gray-100',
+    },
+    {
+      title: tr('admin.activePatients', 'Active Patients'),
+      value: statistics.activePatients,
+      icon: UserCheck,
+      description: tr('admin.activeAccounts', 'Active accounts'),
+      iconClass: 'bg-emerald-50 text-emerald-700',
+      borderClass: 'border-gray-100',
+    },
+    {
+      title: tr('admin.suspendedPatients', 'Suspended Patients'),
+      value: statistics.suspendedPatients,
+      icon: UserX,
+      description: tr('admin.suspendedAccounts', 'Suspended accounts'),
+      iconClass: 'bg-rose-50 text-rose-700',
+      borderClass: 'border-gray-100',
+    },
+    {
+      title: tr('admin.totalPharmacies', 'Total Pharmacies'),
+      value: statistics.totalPharmacies,
+      icon: Store,
+      description: tr('admin.registeredAccounts', 'Registered accounts'),
+      iconClass: 'bg-teal-50 text-[#0B6E5B]',
+      borderClass: 'border-gray-100',
+    },
+    {
+      title: tr('admin.activePharmacies', 'Active Pharmacies'),
+      value: statistics.activePharmacies,
+      icon: ShieldCheck,
+      description: tr('admin.activeAccounts', 'Active accounts'),
+      iconClass: 'bg-emerald-50 text-emerald-700',
+      borderClass: 'border-gray-100',
+    },
+    {
+      title: tr('admin.suspendedPharmacies', 'Suspended Pharmacies'),
+      value: statistics.suspendedPharmacies,
+      icon: AlertTriangle,
+      description: tr('admin.suspendedAccounts', 'Suspended accounts'),
+      iconClass: 'bg-amber-50 text-amber-700',
+      borderClass: 'border-gray-100',
+    },
+  ];
 
-          <Link
-            to="/"
-            className="flex items-center gap-2 text-xl font-bold text-[#0B6E5B]"
-          >
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B6E5B] text-white">
-              <Icon name="plus" />
-            </span>
-            MediFind Nepal
-          </Link>
+  // --------------------------------------------------
+  // APPLICATION STATISTICS CARDS
+  // --------------------------------------------------
 
-          <div className="hidden items-center gap-6 text-sm font-medium text-gray-700 md:flex">
-            <Link to="/" className="border-b-2 border-[#0B6E5B] pb-1 text-[#0B6E5B]">
-              Home
-            </Link>
+  const applicationCards = [
+    {
+      title: tr('admin.totalApplications', 'Total Applications'),
+      value: statistics.totalApplications,
+      icon: ClipboardList,
+      iconClass: 'bg-gray-100 text-[#0F2E3D]',
+    },
+    {
+      title: tr('admin.pending', 'Pending'),
+      value: statistics.pendingApplications,
+      icon: Clock,
+      iconClass: 'bg-amber-50 text-amber-700',
+    },
+    {
+      title: tr('admin.underReview', 'Under Review'),
+      value: statistics.underReviewApplications,
+      icon: Activity,
+      iconClass: 'bg-teal-50 text-[#0B6E5B]',
+    },
+    {
+      title: tr('admin.approved', 'Approved'),
+      value: statistics.approvedApplications,
+      icon: CheckCircle,
+      iconClass: 'bg-emerald-50 text-emerald-700',
+    },
+    {
+      title: tr('admin.rejected', 'Rejected'),
+      value: statistics.rejectedApplications,
+      icon: XCircle,
+      iconClass: 'bg-rose-50 text-rose-700',
+    },
+    {
+      title: tr('admin.overdue', 'Overdue'),
+      value: statistics.overdueApplications,
+      icon: AlertTriangle,
+      iconClass: 'bg-orange-50 text-orange-700',
+    },
+  ];
 
-            <Link to="/find-medicines" className="transition hover:text-[#0B6E5B]">
-              Find Medicines
-            </Link>
+  // --------------------------------------------------
+  // APPLICATION STATUS DISTRIBUTION
+  // --------------------------------------------------
 
-            <button
-              onClick={handleUploadPrescription}
-              className="cursor-pointer transition hover:text-[#0B6E5B]"
-            >
-              Upload Prescription
-            </button>
+  const applicationStatus = useMemo(() => {
+    const total = Number(statistics.totalApplications) || 0;
 
-            <Link
-              to="/healthcare-directory"
-              className="transition hover:text-[#0B6E5B]"
-            >
-              Healthcare Directory
-            </Link>
+    const statuses = [
+      {
+        label: tr('admin.pending', 'Pending'),
+        value: Number(statistics.pendingApplications) || 0,
+        color: 'bg-amber-500',
+      },
+      {
+        label: tr('admin.underReview', 'Under Review'),
+        value: Number(statistics.underReviewApplications) || 0,
+        color: 'bg-[#0B6E5B]',
+      },
+      {
+        label: tr('admin.approved', 'Approved'),
+        value: Number(statistics.approvedApplications) || 0,
+        color: 'bg-emerald-500',
+      },
+      {
+        label: tr('admin.rejected', 'Rejected'),
+        value: Number(statistics.rejectedApplications) || 0,
+        color: 'bg-rose-500',
+      },
+    ];
 
-            <a href="#about" className="transition hover:text-[#0B6E5B]">
-              About Us
-            </a>
+    return statuses.map((status) => ({
+      ...status,
+      percentage: total > 0 ? (status.value / total) * 100 : 0,
+    }));
+  }, [statistics, t]);
 
-            <a href="#contact" className="transition hover:text-[#0B6E5B]">
-              Contact
-            </a>
-          </div>
+  // --------------------------------------------------
+  // FILTER APPLICATIONS
+  // --------------------------------------------------
 
-          <div className="flex items-center gap-3">
-            <Link
-              to="/login"
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 md:px-5"
-            >
-              Login
-            </Link>
+  const filteredApplications = useMemo(() => {
+    const search = searchTerm.trim().toLowerCase();
 
-            <Link
-              to="/register"
-              className="flex items-center gap-2 rounded-lg bg-[#0B6E5B] px-4 py-2 text-sm font-medium text-white transition hover:bg-teal-800 md:px-5"
-            >
-              Register
-              <Icon name="arrow" className="h-4 w-4" />
-            </Link>
-          </div>
+    if (!search) return pendingApplications;
 
+    return pendingApplications.filter((application) => {
+      return [
+        application.pharmacyName,
+        application.ownerName,
+        application.email,
+        application.phone,
+        application.registrationNumber,
+        application.address,
+      ].some((value) =>
+        String(value || '').toLowerCase().includes(search)
+      );
+    });
+  }, [pendingApplications, searchTerm]);
+
+  // --------------------------------------------------
+  // SIDEBAR NAVIGATION
+  // --------------------------------------------------
+
+  const navigationItems = [
+    {
+      label: tr('admin.dashboard', 'Dashboard'),
+      icon: LayoutDashboard,
+      section: 'dashboard',
+      href: '/admin-dashboard',
+    },
+    {
+      label: tr('admin.pharmacyApplications', 'Pharmacy Applications'),
+      icon: ClipboardList,
+      section: 'applications',
+      href: '#applications',
+    },
+  ];
+
+  const managementItems = [
+    {
+      label: tr('admin.userManagement', 'User Management'),
+      icon: Users,
+      section: 'patients',
+      description: tr('admin.userDescription', 'Manage patient accounts'),
+    },
+    {
+      label: tr('admin.pharmacyManagement', 'Pharmacy Management'),
+      icon: Building2,
+      section: 'pharmacies',
+      description: tr('admin.pharmacyDescription', 'Manage pharmacies'),
+    },
+    {
+      label: tr('admin.medicineManagement', 'Medicine Management'),
+      icon: Pill,
+      section: 'medicines',
+      description: tr('admin.medicineDescription', 'Manage medicines'),
+    },
+    {
+      label: tr('admin.reports', 'Reports'),
+      icon: BarChart3,
+      section: 'reports',
+      description: tr('admin.reportsDescription', 'View platform reports'),
+    },
+    {
+      label: tr('admin.settings', 'Settings'),
+      icon: Settings,
+      section: 'settings',
+      description: tr('admin.settingsDescription', 'System settings'),
+    },
+  ];
+
+  // --------------------------------------------------
+  // SIDEBAR CONTENT
+  // --------------------------------------------------
+
+  const SidebarContent = () => (
+    <div className="flex h-full flex-col bg-white">
+      <div className="flex h-20 items-center gap-3 border-b border-gray-100 px-5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#0B6E5B] text-white shadow-sm">
+          <Pill size={22} />
         </div>
-      </nav>
 
-      {/* Hero Section */}
-      <section className="bg-[#F4FAF8] px-6 py-16 md:px-12 md:py-24">
-        <div className="mx-auto flex max-w-7xl flex-col items-center gap-12 md:flex-row">
+        <div className="min-w-0">
+          <h1 className="truncate text-lg font-bold tracking-tight text-[#0F2E3D]">
+            MediFind
+          </h1>
 
-          <div className="flex-1">
+          <p className="truncate text-xs font-medium text-gray-500">
+            {tr('admin.adminPortal', 'Admin Portal')}
+          </p>
+        </div>
+      </div>
 
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-4 py-2 text-xs font-semibold tracking-wide text-[#0B6E5B]">
-              <Icon name="hospital" className="h-4 w-4" />
-              HEALTHCARE NAVIGATION FOR NEPAL
-            </div>
+      <div className="flex-1 overflow-y-auto px-4 py-6">
+        <p className="mb-3 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+          {tr('admin.overview', 'Overview')}
+        </p>
 
-            <h1 className="mb-6 text-4xl font-bold leading-tight text-[#0F2E3D] md:text-5xl lg:text-6xl">
-              Find the Right
-              <br />
-              Medicine, With
-              <br />
-              <span className="text-[#0B6E5B]">
-                Greater Confidence.
-              </span>
-            </h1>
+        <nav className="space-y-1">
+          {navigationItems.map((item) => {
+            const Icon = item.icon;
+            const active = activeSection === item.section;
 
-            <p className="mb-8 max-w-xl text-base leading-7 text-gray-600">
-              Turn your prescription into a clear, reviewable medicine list.
-              Compare pharmacy prices and availability, and request a
-              reservation — all in one place.
+            return (
+              <a
+                key={item.section}
+                href={item.href}
+                onClick={() => {
+                  setActiveSection(item.section);
+                  setMobileMenuOpen(false);
+                }}
+                className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
+                  active
+                    ? 'bg-teal-50 text-[#0B6E5B]'
+                    : 'text-gray-600 hover:bg-gray-50 hover:text-[#0F2E3D]'
+                }`}
+              >
+                <Icon size={18} className="shrink-0" />
+                <span className="truncate">{item.label}</span>
+
+                {active && (
+                  <ChevronRight size={16} className="ml-auto shrink-0" />
+                )}
+              </a>
+            );
+          })}
+        </nav>
+
+        <p className="mb-3 mt-8 px-3 text-[11px] font-bold uppercase tracking-wider text-gray-400">
+          {tr('admin.management', 'Management')}
+        </p>
+
+        <nav className="space-y-1">
+          {managementItems.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <div
+                key={item.section}
+                className="flex cursor-default items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-gray-600 hover:bg-gray-50"
+                title={item.description}
+              >
+                <Icon size={18} className="shrink-0 text-gray-400" />
+                <span className="truncate">{item.label}</span>
+              </div>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="border-t border-gray-100 p-4">
+        <div className="mb-3 flex items-center gap-3 rounded-xl bg-[#F4FAF8] p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-100 text-[#0B6E5B]">
+            <ShieldCheck size={19} />
+          </div>
+
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold text-[#0F2E3D]">
+              {tr('admin.adminPortal', 'Admin Portal')}
             </p>
 
-            <div className="mb-6 flex flex-wrap gap-4">
+            <p className="line-clamp-2 text-xs text-gray-500">
+              {tr('admin.portalDescription', 'Your administrator account is successfully logged in.')}
+            </p>
+          </div>
+        </div>
 
-              <button
-                onClick={handleUploadPrescription}
-                className="inline-flex items-center gap-2 rounded-lg bg-[#0B6E5B] px-6 py-3 text-sm font-semibold text-white transition hover:bg-teal-800"
-              >
-                <Icon name="upload" className="h-4 w-4" />
-                Upload Prescription
-              </button>
+        <button
+          onClick={handleLogout}
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-rose-600 transition hover:bg-rose-50"
+        >
+          <LogOut size={18} />
+          {tr('admin.logout', 'Logout')}
+        </button>
+      </div>
+    </div>
+  );
 
-              <Link
-                to="/find-medicines"
-                className="inline-flex items-center gap-2 rounded-lg border border-gray-300 bg-white px-6 py-3 text-sm font-semibold text-gray-700 transition hover:bg-gray-50"
-              >
-                <Icon name="search" className="h-4 w-4" />
-                Find Medicines
-              </Link>
+  // --------------------------------------------------
+  // LOADING SCREEN
+  // --------------------------------------------------
 
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#F4FAF8]">
+        <div className="text-center">
+          <div className="mx-auto mb-4 h-11 w-11 animate-spin rounded-full border-4 border-teal-100 border-t-[#0B6E5B]" />
+
+          <p className="text-sm font-semibold text-gray-600">
+            {tr('admin.loadingDashboard', 'Loading dashboard...')}
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // --------------------------------------------------
+  // MAIN DASHBOARD
+  // --------------------------------------------------
+
+  return (
+    <div className="min-h-screen bg-[#F4FAF8] text-gray-800">
+
+      {/* MOBILE SIDEBAR */}
+
+      {mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button
+            className="absolute inset-0 bg-[#0F2E3D]/40 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+            aria-label={tr('admin.closeMenu', 'Close menu')}
+          />
+
+          <aside className="absolute left-0 top-0 h-full w-[280px] bg-white shadow-2xl">
+            <button
+              onClick={() => setMobileMenuOpen(false)}
+              className="absolute right-3 top-5 z-10 rounded-lg p-2 text-gray-500 hover:bg-gray-100"
+              aria-label={tr('admin.closeMenu', 'Close menu')}
+            >
+              <X size={20} />
+            </button>
+
+            <SidebarContent />
+          </aside>
+        </div>
+      )}
+
+      {/* DESKTOP SIDEBAR */}
+
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[280px] border-r border-gray-100 bg-white lg:block">
+        <SidebarContent />
+      </aside>
+
+      {/* MAIN CONTENT */}
+
+      <main className="min-h-screen lg:ml-[280px]">
+
+        {/* HEADER */}
+
+        <header className="sticky top-0 z-20 flex h-[76px] items-center justify-between border-b border-gray-100 bg-white/95 px-4 backdrop-blur-md sm:px-7 lg:px-9">
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => setMobileMenuOpen(true)}
+              className="rounded-lg p-2 text-gray-600 hover:bg-gray-100 lg:hidden"
+              aria-label={tr('admin.openMenu', 'Open menu')}
+            >
+              <Menu size={22} />
+            </button>
+
+            <div>
+              <p className="text-xs font-medium text-gray-400">
+                MediFind Nepal / {tr('admin.adminPortal', 'Admin Portal')}
+              </p>
+
+              <h2 className="text-base font-bold text-[#0F2E3D] sm:text-lg">
+                {tr('admin.dashboard', 'Dashboard')}
+              </h2>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-4">
+            <div className="hidden items-center gap-2 text-xs text-gray-500 md:flex">
+              <Activity size={15} className="text-[#0B6E5B]" />
+              <span>{tr('admin.systemOverview', 'System Overview')}</span>
             </div>
 
-            {/* Medicine Search */}
-            <form
-              onSubmit={handleSearch}
-              className="flex max-w-xl items-center rounded-lg border border-gray-200 bg-white p-1.5 shadow-sm"
+            <div className="flex items-center rounded-lg border border-gray-200 bg-white p-1">
+              <button
+                onClick={() => changeLanguage('en')}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${
+                  currentLanguage === 'en'
+                    ? 'bg-[#0B6E5B] text-white'
+                    : 'text-gray-500 hover:bg-gray-100'
+                }`}
+              >
+                {tr('language.english', 'English')}
+              </button>
+
+              <button
+                onClick={() => changeLanguage('ne')}
+                className={`rounded-md px-2.5 py-1.5 text-xs font-bold transition ${
+                  currentLanguage === 'ne'
+                    ? 'bg-[#0B6E5B] text-white'
+                    : 'text-gray-500 hover:bg-gray-100'
+                }`}
+              >
+                {tr('language.nepali', 'Nepali')}
+              </button>
+            </div>
+
+            <button
+              onClick={refreshDashboard}
+              disabled={refreshing}
+              className="flex items-center gap-2 rounded-lg border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
             >
-              <Icon name="search" className="ml-2 h-4 w-4 shrink-0 text-gray-400" />
+              <RefreshCw
+                size={16}
+                className={refreshing ? 'animate-spin' : ''}
+              />
+
+              <span className="hidden sm:inline">
+                {tr('admin.refresh', 'Refresh')}
+              </span>
+            </button>
+
+            <button
+              onClick={handleLogout}
+              className="rounded-lg p-2 text-rose-600 transition hover:bg-rose-50 lg:hidden"
+              aria-label={tr('admin.logout', 'Logout')}
+            >
+              <LogOut size={19} />
+            </button>
+          </div>
+        </header>
+
+        <div className="mx-auto max-w-[1600px] space-y-8 px-4 py-7 sm:px-7 lg:px-9 lg:py-9">
+
+          {/* PAGE INTRO */}
+
+          <section className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+            <div>
+              <div className="mb-2 inline-flex items-center gap-2 rounded-full border border-teal-200 bg-white px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-[#0B6E5B]">
+                <span className="h-1.5 w-1.5 rounded-full bg-[#0B6E5B]" />
+                MediFind {tr('admin.administration', 'Administration')}
+              </div>
+
+              <h1 className="text-2xl font-extrabold tracking-tight text-[#0F2E3D] sm:text-3xl">
+                {tr('admin.dashboard', 'Dashboard')}
+              </h1>
+
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600">
+                {tr(
+                  'admin.description',
+                  'Welcome to MediFind Nepal Admin Panel. Manage and monitor the platform from here.'
+                )}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 text-xs text-gray-500">
+              <CalendarDays size={16} className="text-[#0B6E5B]" />
+
+              <span>
+                {lastChecked
+                  ? `${tr('admin.lastUpdated', 'Last updated')}: ${formatTime(lastChecked)}`
+                  : tr('admin.systemOverview', 'System Overview')}
+              </span>
+            </div>
+          </section>
+
+          {/* ERROR MESSAGE */}
+
+          {error && (
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+              <AlertTriangle size={19} className="mt-0.5 shrink-0" />
+
+              <div className="flex-1">
+                <p className="font-bold">
+                  {tr('admin.updateFailed', 'Update failed')}
+                </p>
+
+                <p className="mt-1">{error}</p>
+              </div>
+
+              <button
+                onClick={refreshDashboard}
+                className="font-bold underline"
+              >
+                {tr('admin.retry', 'Retry')}
+              </button>
+            </div>
+          )}
+
+          {/* ACCOUNT OVERVIEW */}
+
+          <section>
+            <div className="mb-5 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+              <div>
+                <h2 className="text-lg font-bold text-[#0F2E3D]">
+                  {tr('admin.accountOverview', 'Account Overview')}
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  {tr(
+                    'admin.accountOverviewDescription',
+                    'Summary of patient and pharmacy accounts.'
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {accountCards.map((card) => {
+                const Icon = card.icon;
+
+                return (
+                  <div
+                    key={card.title}
+                    className={`group rounded-xl border ${card.borderClass} bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <p className="text-sm font-semibold text-gray-500">
+                          {card.title}
+                        </p>
+
+                        <h3 className="mt-3 text-3xl font-extrabold tracking-tight text-[#0F2E3D]">
+                          {formatNumber(card.value)}
+                        </h3>
+
+                        <p className="mt-2 text-xs text-gray-400">
+                          {card.description}
+                        </p>
+                      </div>
+
+                      <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.iconClass}`}>
+                        <Icon size={21} />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* APPLICATION OVERVIEW */}
+
+          <section>
+            <div className="mb-5">
+              <h2 className="text-lg font-bold text-[#0F2E3D]">
+                {tr('admin.applicationOverview', 'Application Overview')}
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                {tr(
+                  'admin.applicationOverviewDescription',
+                  'Overview of pharmacy registration applications.'
+                )}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+              {applicationCards.map((card) => {
+                const Icon = card.icon;
+
+                return (
+                  <div
+                    key={card.title}
+                    className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm transition hover:shadow-md"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.iconClass}`}>
+                        <Icon size={18} />
+                      </div>
+                    </div>
+
+                    <p className="mt-4 text-xs font-semibold text-gray-500">
+                      {card.title}
+                    </p>
+
+                    <p className="mt-1 text-2xl font-extrabold text-[#0F2E3D]">
+                      {formatNumber(card.value)}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* STATUS DISTRIBUTION */}
+
+          <section className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+            <div className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm xl:col-span-2">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-[#0F2E3D]">
+                    {tr('admin.applicationOverview', 'Application Overview')}
+                  </h3>
+
+                  <p className="mt-1 text-xs text-gray-500">
+                    {tr('admin.applicationStatusDistribution', 'Application status distribution')}
+                  </p>
+                </div>
+
+                <div className="rounded-lg bg-teal-50 p-2 text-[#0B6E5B]">
+                  <BarChart3 size={19} />
+                </div>
+              </div>
+
+              <div className="mt-7">
+                <div className="mb-3 flex items-end justify-between">
+                  <span className="text-sm text-gray-500">
+                    {tr('admin.totalApplications', 'Total Applications')}
+                  </span>
+
+                  <span className="text-2xl font-extrabold text-[#0F2E3D]">
+                    {formatNumber(statistics.totalApplications)}
+                  </span>
+                </div>
+
+                <div className="flex h-3 w-full overflow-hidden rounded-full bg-gray-100">
+                  {applicationStatus.map((status) => (
+                    <div
+                      key={status.label}
+                      className={`${status.color} transition-all duration-500`}
+                      style={{ width: `${status.percentage}%` }}
+                      title={`${status.label}: ${status.value}`}
+                    />
+                  ))}
+                </div>
+
+                <div className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                  {applicationStatus.map((status) => (
+                    <div key={status.label}>
+                      <div className="flex items-center gap-2">
+                        <span className={`h-2.5 w-2.5 rounded-full ${status.color}`} />
+
+                        <span className="text-xs font-medium text-gray-500">
+                          {status.label}
+                        </span>
+                      </div>
+
+                      <p className="ml-4 mt-2 text-lg font-bold text-[#0F2E3D]">
+                        {formatNumber(status.value)}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* PENDING APPLICATION HIGHLIGHT */}
+
+            <div className="flex flex-col justify-between rounded-xl border border-teal-100 bg-gradient-to-br from-[#F4FAF8] to-white p-5 shadow-sm">
+              <div>
+                <div className="flex items-center justify-between">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-100 text-[#0B6E5B]">
+                    <Bell size={21} />
+                  </div>
+
+                  <span className="rounded-full border border-teal-200 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#0B6E5B]">
+                    {tr('admin.actionRequired', 'Action Required')}
+                  </span>
+                </div>
+
+                <h3 className="mt-5 text-lg font-bold text-[#0F2E3D]">
+                  {tr('admin.pendingApplications', 'Pending Applications')}
+                </h3>
+
+                <p className="mt-2 text-sm leading-6 text-gray-600">
+                  {tr(
+                    'admin.pendingApplicationsDescription',
+                    'Applications waiting for your review.'
+                  )}
+                </p>
+
+                <p className="mt-5 text-4xl font-extrabold text-[#0B6E5B]">
+                  {formatNumber(statistics.pendingApplications)}
+                </p>
+              </div>
+
+              <a
+                href="#applications"
+                onClick={() => setActiveSection('applications')}
+                className="mt-6 flex items-center justify-between rounded-xl bg-[#0B6E5B] px-4 py-3 text-sm font-bold text-white transition hover:bg-teal-800"
+              >
+                {tr('admin.reviewApplication', 'Review Application')}
+                <ArrowRight size={17} />
+              </a>
+            </div>
+          </section>
+
+          {/* MANAGEMENT MODULES */}
+
+          <section>
+            <div className="mb-5">
+              <h2 className="text-lg font-bold text-[#0F2E3D]">
+                {tr('admin.management', 'Management')}
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                {tr(
+                  'admin.managementDescription',
+                  'Manage platform users, pharmacies, medicines and reports.'
+                )}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              {managementItems.map((item) => {
+                const Icon = item.icon;
+
+                return (
+                  <div
+                    key={item.section}
+                    className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:shadow-md"
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50 text-[#0B6E5B]">
+                        <Icon size={21} />
+                      </div>
+                    </div>
+
+                    <h3 className="mt-5 font-bold text-[#0F2E3D]">
+                      {item.label}
+                    </h3>
+
+                    <p className="mt-2 text-xs leading-5 text-gray-500">
+                      {item.description}
+                    </p>
+
+                    <div className="mt-5 flex items-center justify-between border-t border-gray-100 pt-4">
+                      <span className="text-xs font-semibold text-[#0B6E5B]">
+                        {tr('admin.available', 'Available')}
+                      </span>
+
+                      <ChevronRight size={17} className="text-gray-300" />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* PENDING PHARMACY APPLICATIONS */}
+
+          <section id="applications" className="scroll-mt-24">
+            <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-[#0F2E3D]">
+                    {tr('admin.recentApplications', 'Recent Applications')}
+                  </h2>
+
+                  {pendingApplications.length > 0 && (
+                    <span className="rounded-full bg-teal-100 px-2.5 py-0.5 text-xs font-bold text-[#0B6E5B]">
+                      {formatNumber(pendingApplications.length)}
+                    </span>
+                  )}
+                </div>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  {tr(
+                    'admin.recentApplicationsDescription',
+                    'Latest pharmacy applications pending review.'
+                  )}
+                </p>
+              </div>
+
+              <button
+                onClick={fetchPendingApplications}
+                disabled={applicationsLoading}
+                className="flex items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2.5 text-xs font-bold text-gray-600 transition hover:bg-gray-50 disabled:opacity-50"
+              >
+                <RefreshCw
+                  size={15}
+                  className={applicationsLoading ? 'animate-spin' : ''}
+                />
+
+                {tr('admin.refresh', 'Refresh')}
+              </button>
+            </div>
+
+            {/* SEARCH */}
+
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-gray-200 bg-white px-4 py-3 shadow-sm">
+              <Search size={18} className="shrink-0 text-gray-400" />
 
               <input
                 type="text"
                 value={searchTerm}
                 onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search by medicine, brand or generic name"
-                aria-label="Search medicines"
-                className="w-full min-w-0 border-none bg-transparent px-3 py-2 text-sm text-gray-700 outline-none placeholder:text-gray-400"
+                placeholder={tr('admin.searchApplications', 'Search applications...')}
+                className="w-full bg-transparent text-sm text-gray-700 outline-none placeholder:text-gray-400"
               />
 
-              <button
-                type="submit"
-                className="flex shrink-0 items-center gap-2 rounded-md bg-[#0B6E5B] px-4 py-2 text-sm font-semibold text-white transition hover:bg-teal-800 md:px-5"
-              >
-                Search
-                <Icon name="arrow" className="h-4 w-4" />
-              </button>
-            </form>
-
-          </div>
-
-          {/* Hero Image */}
-          <div className="relative w-full flex-1">
-            <img
-              src="https://images.unsplash.com/photo-1587854692152-cbe660dbde88?w=900"
-              alt="Medicine and pharmacy supplies"
-              className="w-full rounded-2xl object-cover shadow-lg"
-              loading="eager"
-            />
-
-            <div className="absolute -bottom-5 right-3 flex items-center gap-3 rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-lg md:right-8">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full bg-teal-50 text-[#0B6E5B]">
-                <Icon name="shield" />
-              </div>
-
-              <div>
-                <p className="text-xs font-bold text-gray-900">
-                  Pharmacist-led review
-                </p>
-                <p className="text-[11px] text-gray-500">
-                  Unclear details can be reviewed by a pharmacist.
-                </p>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </section>
-
-      {/* How MediFind Works */}
-      <section className="bg-white px-6 py-20 md:px-12">
-        <div className="mx-auto max-w-7xl">
-
-          <div className="mb-12 text-center">
-            <p className="mb-2 text-xs font-bold tracking-wider text-[#0B6E5B] uppercase">
-              The Patient Journey
-            </p>
-
-            <h2 className="mb-3 text-3xl font-bold text-[#0F2E3D] md:text-4xl">
-              How MediFind Works
-            </h2>
-
-            <p className="text-gray-600">
-              Five clear steps from a prescription image to a pharmacy reservation.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5">
-            {journeySteps.map((step, index) => (
-              <div
-                key={step.title}
-                className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-              >
-                <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
-                  <Icon name={step.icon} />
-                </div>
-
-                <p className="mb-2 text-xs font-semibold text-[#0B6E5B]">
-                  STEP 0{index + 1}
-                </p>
-
-                <h3 className="mb-2 text-sm font-bold text-gray-900">
-                  {step.title}
-                </h3>
-
-                <p className="text-xs leading-relaxed text-gray-600">
-                  {step.description}
-                </p>
-              </div>
-            ))}
-          </div>
-
-        </div>
-      </section>
-
-      {/* Platform Features */}
-      <section className="bg-[#F4FAF8] px-6 py-20 md:px-12">
-        <div className="mx-auto max-w-7xl">
-
-          <div className="mb-10">
-            <p className="mb-2 text-xs font-bold tracking-wider text-[#0B6E5B] uppercase">
-              Built Around Prescriptions
-            </p>
-
-            <h2 className="mb-2 text-3xl font-bold text-[#0F2E3D]">
-              Tools for Informed Medicine Discovery
-            </h2>
-
-            <p className="text-gray-600">
-              MediFind Nepal connects patients and pharmacies without changing
-              a doctor's prescription.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {platformFeatures.map((feature) => (
-              <div
-                key={feature.title}
-                className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm transition hover:shadow-md"
-              >
-                <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
-                  <Icon name={feature.icon} />
-                </div>
-
-                <h3 className="mb-2 text-base font-bold text-gray-900">
-                  {feature.title}
-                </h3>
-
-                <p className="mb-4 text-sm leading-relaxed text-gray-600">
-                  {feature.description}
-                </p>
-
+              {searchTerm && (
                 <button
-                  onClick={() => handleFeatureAction(feature.action)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#0B6E5B] hover:underline"
+                  onClick={() => setSearchTerm('')}
+                  className="text-xs font-semibold text-gray-400 hover:text-gray-700"
                 >
-                  Explore
-                  <Icon name="arrow" className="h-3 w-3" />
+                  {tr('admin.clear', 'Clear')}
                 </button>
-              </div>
-            ))}
-          </div>
-
-        </div>
-      </section>
-
-      {/* Pharmacy and Healthcare Directory */}
-      <section className="bg-white px-6 py-16 md:px-12">
-        <div className="mx-auto grid max-w-7xl grid-cols-1 gap-6 md:grid-cols-2">
-
-          <div className="rounded-xl border border-gray-100 bg-white p-7 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
-              <Icon name="pharmacy" />
+              )}
             </div>
 
-            <h3 className="mb-2 text-xl font-bold text-[#0F2E3D]">
-              Pharmacy Availability
-            </h3>
+            {/* DESKTOP TABLE */}
 
-            <p className="mb-5 text-sm leading-relaxed text-gray-600">
-              Compare listed prices and stock. Availability reflects the last
-              pharmacy update and is not guaranteed.
-            </p>
+            <div className="hidden overflow-hidden rounded-xl border border-gray-100 bg-white shadow-sm md:block">
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[900px] border-collapse text-left">
+                  <thead>
+                    <tr className="border-b border-gray-100 bg-gray-50/80">
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.pharmacyName', 'Pharmacy Name')}
+                      </th>
 
-            <Link
-              to="/find-medicines"
-              className="inline-flex items-center gap-1 text-sm font-bold text-[#0B6E5B] hover:underline"
-            >
-              Compare Pharmacies
-              <Icon name="arrow" className="h-4 w-4" />
-            </Link>
-          </div>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.owner', 'Owner')}
+                      </th>
 
-          <div className="rounded-xl border border-gray-100 bg-white p-7 shadow-sm">
-            <div className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-teal-50 text-[#0B6E5B]">
-              <Icon name="hospital" />
-            </div>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.phone', 'Phone')}
+                      </th>
 
-            <h3 className="mb-2 text-xl font-bold text-[#0F2E3D]">
-              Healthcare Directory
-            </h3>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.registrationNumber', 'Registration No.')}
+                      </th>
 
-            <p className="mb-5 text-sm leading-relaxed text-gray-600">
-              Browse hospital details and departments in Nepal. The directory
-              provides general information, not medical recommendations.
-            </p>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.submitted', 'Submitted')}
+                      </th>
 
-            <Link
-              to="/healthcare-directory"
-              className="inline-flex items-center gap-1 text-sm font-bold text-[#0B6E5B] hover:underline"
-            >
-              Browse Directory
-              <Icon name="arrow" className="h-4 w-4" />
-            </Link>
-          </div>
+                      <th className="px-5 py-4 text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.status', 'Status')}
+                      </th>
 
-        </div>
-      </section>
+                      <th className="px-5 py-4 text-right text-xs font-bold uppercase tracking-wide text-gray-500">
+                        {tr('admin.actions', 'Actions')}
+                      </th>
+                    </tr>
+                  </thead>
 
-      {/* Trust Information */}
-      <section className="border-y border-gray-100 bg-white px-6 py-6 md:px-12">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-center gap-8 text-xs font-medium text-gray-600 md:justify-between">
+                  <tbody className="divide-y divide-gray-100">
+                    {filteredApplications.map((application) => (
+                      <tr
+                        key={application.id}
+                        className="transition hover:bg-gray-50/80"
+                      >
+                        <td className="px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0B6E5B]">
+                              <Building2 size={19} />
+                            </div>
 
-          <div className="flex items-center gap-2">
-            <Icon name="shield" className="h-4 w-4 text-[#0B6E5B]" />
-            Patient privacy first
-          </div>
+                            <div className="min-w-0">
+                              <p className="max-w-[200px] truncate text-sm font-bold text-[#0F2E3D]">
+                                {application.pharmacyName || '—'}
+                              </p>
 
-          <div className="flex items-center gap-2">
-            <Icon name="check" className="h-4 w-4 text-[#0B6E5B]" />
-            Human-reviewed workflow
-          </div>
+                              <p className="mt-1 max-w-[200px] truncate text-xs text-gray-400">
+                                {application.email || '—'}
+                              </p>
+                            </div>
+                          </div>
+                        </td>
 
-          <div className="flex items-center gap-2">
-            <Icon name="location" className="h-4 w-4 text-[#0B6E5B]" />
-            Designed for Nepal
-          </div>
+                        <td className="px-5 py-4">
+                          <p className="text-sm font-semibold text-gray-700">
+                            {application.ownerName || '—'}
+                          </p>
+                        </td>
 
-          <div className="flex items-center gap-2">
-            <Icon name="document" className="h-4 w-4 text-[#0B6E5B]" />
-            Academic prototype
-          </div>
+                        <td className="px-5 py-4">
+                          <span className="text-sm text-gray-600">
+                            {application.phone || '—'}
+                          </span>
+                        </td>
 
-        </div>
-      </section>
+                        <td className="px-5 py-4">
+                          <span className="text-xs font-semibold text-gray-600">
+                            {application.registrationNumber || '—'}
+                          </span>
+                        </td>
 
-      {/* About Section */}
-      <section
-        id="about"
-        className="scroll-mt-20 bg-gray-50 px-6 py-16 text-center md:px-12"
-      >
-        <div className="mx-auto max-w-3xl">
+                        <td className="px-5 py-4">
+                          <span className="text-xs text-gray-500">
+                            {formatDate(application.submittedAt)}
+                          </span>
+                        </td>
 
-          <p className="mb-2 text-xs font-bold tracking-wider text-[#0B6E5B] uppercase">
-            About Us
-          </p>
+                        <td className="px-5 py-4">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                            <Clock size={12} />
+                            {t(`admin.statuses.${application.status}`, {
+                              defaultValue: application.status || tr('admin.pending', 'Pending'),
+                            })}
+                          </span>
+                        </td>
 
-          <h2 className="mb-5 text-3xl font-bold text-[#0F2E3D]">
-            About MediFind Nepal
-          </h2>
-
-          <p className="leading-8 text-gray-600">
-            MediFind Nepal is a web-based platform designed to make
-            prescription medicine discovery easier by connecting patients
-            with pharmacy medicine availability. It helps users review
-            prescription details, compare medicine availability and request
-            reservations through a single platform.
-          </p>
-
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer
-        id="contact"
-        className="scroll-mt-20 bg-[#0C2D3E] px-6 py-14 text-white md:px-12"
-      >
-        <div className="mx-auto max-w-7xl">
-
-          <div className="grid grid-cols-1 gap-10 md:grid-cols-3">
-
-            {/* Brand Information */}
-            <div>
-              <div className="mb-4 flex items-center gap-2 text-xl font-bold">
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0B6E5B]">
-                  <Icon name="plus" />
-                </span>
-
-                MediFind <span className="text-[#4FD1C5]">Nepal</span>
+                        <td className="px-5 py-4 text-right">
+                          <Link
+                            to={`/admin/pharmacy-applications/${application.id}`}
+                            className="inline-flex items-center gap-2 rounded-lg bg-[#0B6E5B] px-3 py-2 text-xs font-bold text-white transition hover:bg-teal-800"
+                          >
+                            {tr('admin.reviewApplication', 'Review')}
+                            <ArrowRight size={14} />
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
 
-              <p className="max-w-xs text-sm leading-relaxed text-gray-300">
-                A web-based platform for navigating prescriptions and
-                discovering medicine availability in Nepal.
-              </p>
+              {filteredApplications.length === 0 && (
+                <div className="px-5 py-12 text-center">
+                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-gray-100 text-gray-400">
+                    <FileCheck2 size={22} />
+                  </div>
+
+                  <p className="mt-3 text-sm font-semibold text-gray-700">
+                    {tr('admin.noApplications', 'No applications found')}
+                  </p>
+
+                  <p className="mt-1 text-xs text-gray-400">
+                    {tr('admin.noMatchingApplications', 'Try adjusting your search.')}
+                  </p>
+                </div>
+              )}
             </div>
 
-            {/* Useful Links */}
-            <div>
-              <h4 className="mb-4 text-sm font-bold text-white">
-                Explore
-              </h4>
+            {/* MOBILE APPLICATION CARDS */}
 
-              <ul className="space-y-3 text-sm text-gray-300">
-                <li>
-                  <Link to="/find-medicines" className="hover:text-white">
-                    Find Medicines
-                  </Link>
-                </li>
+            <div className="space-y-3 md:hidden">
+              {filteredApplications.map((application) => (
+                <div
+                  key={application.id}
+                  className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-[#0B6E5B]">
+                        <Building2 size={19} />
+                      </div>
 
-                <li>
-                  <button
-                    onClick={handleUploadPrescription}
-                    className="cursor-pointer hover:text-white"
+                      <div className="min-w-0">
+                        <h3 className="truncate text-sm font-bold text-[#0F2E3D]">
+                          {application.pharmacyName || '—'}
+                        </h3>
+
+                        <p className="mt-1 truncate text-xs text-gray-500">
+                          {application.email || '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span className="shrink-0 rounded-full bg-amber-50 px-2.5 py-1 text-[10px] font-bold text-amber-700">
+                      {t(`admin.statuses.${application.status}`, {
+                        defaultValue: application.status || tr('admin.pending', 'Pending'),
+                      })}
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid grid-cols-1 gap-3 border-t border-gray-100 pt-4">
+                    <div className="flex items-center gap-2 text-xs text-gray-600">
+                      <Users size={14} className="text-gray-400" />
+                      <span>{application.ownerName || '—'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-gray-600">
+                      <Phone size={14} className="text-gray-400" />
+                      <span>{application.phone || '—'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-gray-600">
+                      <Hash size={14} className="text-gray-400" />
+                      <span>{application.registrationNumber || '—'}</span>
+                    </div>
+
+                    <div className="flex items-start gap-2 text-xs text-gray-600">
+                      <MapPin size={14} className="mt-0.5 shrink-0 text-gray-400" />
+                      <span>{application.address || '—'}</span>
+                    </div>
+
+                    <div className="flex items-center gap-2 text-xs text-gray-500">
+                      <CalendarDays size={14} className="text-gray-400" />
+                      <span>{formatDate(application.submittedAt)}</span>
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/admin/pharmacy-applications/${application.id}`}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-[#0B6E5B] px-4 py-3 text-xs font-bold text-white transition hover:bg-teal-800"
                   >
-                    Upload Prescription
-                  </button>
-                </li>
-
-                <li>
-                  <Link to="/healthcare-directory" className="hover:text-white">
-                    Healthcare Directory
+                    {tr('admin.reviewApplication', 'Review Application')}
+                    <ArrowRight size={15} />
                   </Link>
-                </li>
+                </div>
+              ))}
 
-                <li>
-                  <a href="#about" className="hover:text-white">
-                    About Us
-                  </a>
-                </li>
-              </ul>
+              {filteredApplications.length === 0 && (
+                <div className="rounded-xl border border-gray-100 bg-white px-5 py-12 text-center">
+                  <FileCheck2 size={25} className="mx-auto text-gray-400" />
+
+                  <p className="mt-3 text-sm font-semibold text-gray-700">
+                    {tr('admin.noApplications', 'No applications found')}
+                  </p>
+                </div>
+              )}
             </div>
+          </section>
 
-            {/* Contact Information */}
-            <div>
-              <h4 className="mb-4 text-sm font-bold text-white">
-                Contact
-              </h4>
-              <ul className="space-y-3 text-sm text-gray-300">
-                <li className="flex items-center gap-2">
-                  <Icon name="location" className="h-4 w-4 text-[#4FD1C5]" />
-                  Itahari, Nepal
-                </li>
-              </ul>
-            </div>
+          {/* FOOTER */}
 
-          </div>
-
-          <div className="mt-10 flex flex-col gap-3 border-t border-gray-700 pt-6 text-xs text-gray-400 md:flex-row md:items-center md:justify-between">
+          <footer className="flex flex-col justify-between gap-2 border-t border-gray-200 py-5 text-xs text-gray-400 sm:flex-row sm:items-center">
             <p>
-              © {new Date().getFullYear()} MediFind Nepal. All rights reserved.
+              © {new Date().getFullYear()} MediFind Nepal.{' '}
+              {tr('admin.allRightsReserved', 'All rights reserved.')}
             </p>
 
-            <p>
-              Not a substitute for professional medical advice.
+            <p className="flex items-center gap-2">
+              <ShieldCheck size={14} className="text-[#0B6E5B]" />
+              {tr('admin.adminPortal', 'Admin Portal')}
             </p>
-          </div>
-
+          </footer>
         </div>
-      </footer>
-
+      </main>
     </div>
   );
 };
 
-export default Home;
+export default AdminDashboard;
