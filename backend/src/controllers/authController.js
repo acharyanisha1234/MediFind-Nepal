@@ -1,4 +1,3 @@
-
 const mongoose = require('mongoose');
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
@@ -11,13 +10,14 @@ const otpController = require('./otpController');
 // CONSTANTS
 const PASSWORD_MIN_LENGTH = 8;
 const MAX_ACCOUNTS_PER_PHONE = 2;
+
 const VERIFICATION_PURPOSES = {
   PATIENT_REGISTRATION: 'patient_registration',
   FORGOT_PASSWORD: 'forgot_password'
 };
 
-
 // HELPER FUNCTIONS
+
 const signToken = (user) => {
   if (!process.env.JWT_SECRET) {
     throw new Error('JWT_SECRET is not configured');
@@ -48,11 +48,81 @@ const isValidEmail = (email) => {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 };
 
-// Accept Nepal mobile numbers in these formats:
+// NORMALIZE PERSON NAME
+// Supports English and Nepali letters.
+
+const normalizePersonName = (name) => {
+  return name
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ');
+};
+
+// VALIDATE PERSON NAME
+
+const isValidPersonName = (name) => {
+  if (typeof name !== 'string') return false;
+
+  const cleanName = normalizePersonName(name);
+
+  if (cleanName.length < 2 || cleanName.length > 60) {
+    return false;
+  }
+
+  // Allow letters, spaces, apostrophes, hyphens and periods.
+  const namePattern =
+    /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*\.?$/u;
+
+  if (!namePattern.test(cleanName)) {
+    return false;
+  }
+
+  const letters = cleanName.match(/\p{L}/gu) || [];
+
+  if (letters.length < 2) {
+    return false;
+  }
+
+  const compactName = cleanName
+    .replace(/[\s.'-]/g, '')
+    .toLowerCase();
+
+  // Reject repeated characters.
+  if (/^(.)\1{2,}$/u.test(compactName)) {
+    return false;
+  }
+
+  // Reject common placeholder names.
+  const blockedNames = [
+    'test',
+    'testtest',
+    'demo',
+    'user',
+    'admin',
+    'abc',
+    'abcd',
+    'xyz',
+    'qwerty',
+    'asdf',
+    'unknown',
+    'sample',
+    'none',
+    'null'
+  ];
+
+  return !blockedNames.includes(compactName);
+};
+
+// NORMALIZE NEPAL PHONE NUMBER
+
+// Accepted formats:
 // 98XXXXXXXX
 // 97798XXXXXXXX
 // +97798XXXXXXXX
-// Store all numbers in +97798XXXXXXXX format.
+
+// Stored format:
+// +97798XXXXXXXX
+
 const normalizePhone = (phone) => {
   if (typeof phone !== 'string' && typeof phone !== 'number') {
     return null;
@@ -73,6 +143,8 @@ const normalizePhone = (phone) => {
   return `+977${number}`;
 };
 
+// HASH VALUE
+
 const hashValue = (value) => {
   return crypto
     .createHash('sha256')
@@ -80,16 +152,21 @@ const hashValue = (value) => {
     .digest('hex');
 };
 
+// GET PHONE ACCOUNTS
+
 const getPhoneAccounts = async (phone) => {
-  // Also normalise existing stored numbers before counting.
   const accounts = await User.find({
     phone: { $ne: null, $exists: true }
-  }).select('name email phone').lean();
+  })
+    .select('name email phone')
+    .lean();
 
   return accounts.filter(
     (account) => normalizePhone(account.phone) === phone
   );
 };
+
+// VALIDATE PASSWORD
 
 const validatePassword = (password) => {
   return (
@@ -99,8 +176,10 @@ const validatePassword = (password) => {
 };
 
 
+// ==================================================
 // PATIENT REGISTRATION
 // POST /api/auth/register
+// ==================================================
 
 exports.register = async (req, res) => {
   let consumedOtp = false;
@@ -129,6 +208,7 @@ exports.register = async (req, res) => {
       });
     }
 
+    // Validate input types.
     if (
       typeof name !== 'string' ||
       typeof email !== 'string' ||
@@ -141,17 +221,19 @@ exports.register = async (req, res) => {
       });
     }
 
-    const cleanName = name.trim();
+    const cleanName = normalizePersonName(name);
     const cleanEmail = normalizeEmail(email);
     const cleanPhone = normalizePhone(phone);
 
-    if (!cleanName) {
+    // Validate person name.
+    if (!isValidPersonName(cleanName)) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a valid name.'
+        message: 'Please enter a valid name using letters only.'
       });
     }
 
+    // Validate email.
     if (!isValidEmail(cleanEmail)) {
       return res.status(400).json({
         success: false,
@@ -159,6 +241,7 @@ exports.register = async (req, res) => {
       });
     }
 
+    // Validate phone.
     if (!cleanPhone) {
       return res.status(400).json({
         success: false,
@@ -166,6 +249,7 @@ exports.register = async (req, res) => {
       });
     }
 
+    // Validate password.
     if (!validatePassword(password)) {
       return res.status(400).json({
         success: false,
@@ -180,7 +264,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Check whether the email is already registered.
+    // Check existing email.
     const existingUser = await User.findOne({
       email: cleanEmail
     }).select('_id');
@@ -192,7 +276,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Check the maximum number of accounts using this phone.
+    // Check maximum accounts per phone.
     const phoneAccounts = await getPhoneAccounts(cleanPhone);
 
     if (phoneAccounts.length >= MAX_ACCOUNTS_PER_PHONE) {
@@ -203,8 +287,7 @@ exports.register = async (req, res) => {
       });
     }
 
-    // If the phone is already used, the new account must have
-    // a different name from the existing account holders.
+    // Check duplicate names for an existing phone.
     const duplicateName = phoneAccounts.some(
       (account) =>
         account.name.trim().toLowerCase() ===
@@ -219,11 +302,10 @@ exports.register = async (req, res) => {
       });
     }
 
-    // Hash the verification token.
+    // Hash verification token.
     const verificationTokenHash = hashValue(verificationToken);
 
-    // Atomically consume the patient registration proof.
-    // The proof cannot be reused for another registration.
+    // Consume verified patient registration OTP.
     const verifiedOtp = await OtpVerification.findOneAndDelete({
       email: cleanEmail,
       purpose: VERIFICATION_PURPOSES.PATIENT_REGISTRATION,
@@ -298,10 +380,11 @@ exports.register = async (req, res) => {
   }
 };
 
-// --------------------------------------------------
+
+// ==================================================
 // LOGIN
 // POST /api/auth/login
-// --------------------------------------------------
+// ==================================================
 
 exports.login = async (req, res) => {
   try {
@@ -356,7 +439,7 @@ exports.login = async (req, res) => {
       });
     }
 
-    // Email verification is required for every account.
+    // Email verification is required.
     if (user.isEmailVerified !== true) {
       return res.status(403).json({
         success: false,
@@ -420,10 +503,11 @@ exports.login = async (req, res) => {
   }
 };
 
-// --------------------------------------------------
+
+// ==================================================
 // GET PROFILE
 // GET /api/auth/profile
-// --------------------------------------------------
+// ==================================================
 
 exports.getProfile = async (req, res) => {
   try {
@@ -455,25 +539,30 @@ exports.getProfile = async (req, res) => {
 };
 
 
+// ==================================================
 // UPDATE PROFILE
 // PUT /api/auth/profile
+// ==================================================
+
 exports.updateProfile = async (req, res) => {
   try {
     const { name, phone } = req.body;
 
     const updates = {};
 
+    // Validate updated name.
     if (name !== undefined) {
-      if (typeof name !== 'string' || !name.trim()) {
+      if (!isValidPersonName(name)) {
         return res.status(400).json({
           success: false,
-          message: 'Please provide a valid name.'
+          message: 'Please enter a valid name using letters only.'
         });
       }
 
-      updates.name = name.trim();
+      updates.name = normalizePersonName(name);
     }
 
+    // Validate updated phone.
     if (phone !== undefined) {
       if (phone === null || phone === '') {
         updates.phone = null;
@@ -487,7 +576,7 @@ exports.updateProfile = async (req, res) => {
           });
         }
 
-        // Exclude the current user when checking the phone limit.
+        // Exclude current user when checking phone limit.
         const phoneAccounts = await getPhoneAccounts(normalizedPhone);
 
         const otherAccounts = phoneAccounts.filter(
@@ -564,8 +653,11 @@ exports.updateProfile = async (req, res) => {
   }
 };
 
+
+// ==================================================
 // CHANGE PASSWORD
 // PATCH /api/auth/change-password
+// ==================================================
 
 exports.changePassword = async (req, res) => {
   try {
@@ -641,7 +733,7 @@ exports.changePassword = async (req, res) => {
 
     user.password = await bcrypt.hash(newPassword, 12);
 
-    // Invalidate all previously issued JWT tokens.
+    // Invalidate previously issued JWT tokens.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
@@ -662,20 +754,24 @@ exports.changePassword = async (req, res) => {
 };
 
 
+// ==================================================
 // FORGOT PASSWORD
 // POST /api/auth/forgot-password
+// ==================================================
 
 exports.forgotPassword = async (req, res) => {
   // Reuse the central OTP service.
-  // The purpose is fixed here and cannot be supplied by the client.
+  // Purpose is fixed and cannot be supplied by client.
   req.body.purpose = VERIFICATION_PURPOSES.FORGOT_PASSWORD;
 
   return otpController.sendOtp(req, res);
 };
 
 
+// ==================================================
 // RESET PASSWORD USING VERIFIED OTP
 // PATCH /api/auth/reset-password
+// ==================================================
 
 exports.resetPassword = async (req, res) => {
   try {
@@ -743,7 +839,7 @@ exports.resetPassword = async (req, res) => {
 
     const verificationTokenHash = hashValue(verificationToken);
 
-    // Atomically consume the one-time forgot-password proof.
+    // Consume one-time forgot-password verification.
     const verifiedOtp = await OtpVerification.findOneAndDelete({
       email: cleanEmail,
       purpose: VERIFICATION_PURPOSES.FORGOT_PASSWORD,
@@ -773,11 +869,11 @@ exports.resetPassword = async (req, res) => {
 
     user.password = await bcrypt.hash(newPassword, 12);
 
-    // Clear legacy reset-link fields if they exist.
+    // Clear legacy reset-link fields.
     user.resetPasswordToken = null;
     user.resetPasswordExpires = null;
 
-    // Invalidate all existing JWT sessions and devices.
+    // Invalidate existing JWT sessions.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();
@@ -798,8 +894,10 @@ exports.resetPassword = async (req, res) => {
 };
 
 
+// ==================================================
 // LOGOUT
 // POST /api/auth/logout
+// ==================================================
 
 exports.logout = async (req, res) => {
   try {
@@ -812,7 +910,7 @@ exports.logout = async (req, res) => {
       });
     }
 
-    // Invalidate all previously issued JWT tokens.
+    // Invalidate previously issued JWT tokens.
     user.tokenVersion = (user.tokenVersion || 0) + 1;
 
     await user.save();

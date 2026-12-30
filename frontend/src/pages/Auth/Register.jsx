@@ -67,14 +67,14 @@ const Register = () => {
       : pharmacyData.email.trim().toLowerCase();
   };
 
-  // Get OTP purpose based on selected account type
+  // Get OTP purpose
   const getOtpPurpose = () => {
     return selectedRole === 'patient'
       ? 'patient_registration'
       : 'pharmacy_registration';
   };
 
-  // Reset OTP state when email changes
+  // Reset OTP state
   const resetOtpVerification = () => {
     setOtp('');
     setVerificationToken('');
@@ -85,6 +85,7 @@ const Register = () => {
     setMessage('');
   };
 
+  // Patient input changes
   const handlePatientChange = (e) => {
     const { name, value } = e.target;
 
@@ -98,6 +99,7 @@ const Register = () => {
     }
   };
 
+  // Pharmacy input changes
   const handlePharmacyChange = (e) => {
     const { name, value } = e.target;
 
@@ -111,6 +113,7 @@ const Register = () => {
     }
   };
 
+  // Document upload
   const handleDocumentChange = (e) => {
     setDocuments((previous) => ({
       ...previous,
@@ -118,7 +121,105 @@ const Register = () => {
     }));
   };
 
-  // Send registration OTP
+  // Password validation
+  const validatePasswords = (password, confirmPassword) => {
+    if (password.length < 8) {
+      setError('Password must contain at least 8 characters.');
+      return false;
+    }
+
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return false;
+    }
+
+    return true;
+  };
+
+  // Validate patient details before sending OTP
+  const validatePatientForm = () => {
+    if (!patientData.name.trim()) {
+      setError('Please enter your full name.');
+      return false;
+    }
+
+    if (!patientData.email.trim()) {
+      setError('Please enter your email address.');
+      return false;
+    }
+
+    if (!patientData.phone.trim()) {
+      setError('Please enter your phone number.');
+      return false;
+    }
+
+    if (
+      !validatePasswords(
+        patientData.password,
+        patientData.confirmPassword
+      )
+    ) {
+      return false;
+    }
+
+    return true;
+  };
+
+  // Validate pharmacy details before sending OTP
+  const validatePharmacyForm = () => {
+    if (!pharmacyData.ownerName.trim()) {
+      setError('Please enter pharmacist or owner name.');
+      return false;
+    }
+
+    if (!pharmacyData.pharmacyName.trim()) {
+      setError('Please enter pharmacy name.');
+      return false;
+    }
+
+    if (!pharmacyData.email.trim()) {
+      setError('Please enter your email address.');
+      return false;
+    }
+
+    if (!pharmacyData.phone.trim()) {
+      setError('Please enter your phone number.');
+      return false;
+    }
+
+    if (!pharmacyData.address.trim()) {
+      setError('Please enter pharmacy address.');
+      return false;
+    }
+
+    if (!pharmacyData.registrationNumber.trim()) {
+      setError('Please enter pharmacy registration number.');
+      return false;
+    }
+
+    if (!documents.pharmacyLicense) {
+      setError('Please upload pharmacy license.');
+      return false;
+    }
+
+    if (!documents.pharmacistCertificate) {
+      setError('Please upload pharmacist certificate.');
+      return false;
+    }
+
+    if (
+      !validatePasswords(
+        pharmacyData.password,
+        pharmacyData.confirmPassword
+      )
+    ) {
+      return false;
+    }
+
+    return true;
+  };
+
+  // Send OTP after clicking Create Account
   const handleSendOtp = async () => {
     setError('');
     setMessage('');
@@ -131,6 +232,7 @@ const Register = () => {
     }
 
     if (cooldown > 0) {
+      setError(`Please wait ${cooldown} seconds before requesting another OTP.`);
       return;
     }
 
@@ -176,7 +278,134 @@ const Register = () => {
     }
   };
 
-  // Verify registration OTP
+  // Create patient account after OTP verification
+  const createPatientAccount = async (token) => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/auth/register`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: patientData.name.trim(),
+            email: patientData.email.trim().toLowerCase(),
+            phone: patientData.phone.trim(),
+            password: patientData.password,
+            verificationToken: token
+          })
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || 'Patient registration failed.'
+        );
+      }
+
+      setMessage(
+        'Patient account created successfully. Please login to continue.'
+      );
+
+      setPatientData({
+        name: '',
+        email: '',
+        phone: '',
+        password: '',
+        confirmPassword: ''
+      });
+
+      resetOtpVerification();
+    } catch (err) {
+      setError(err.message || 'Patient registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Create pharmacy application after OTP verification
+  const createPharmacyAccount = async (token) => {
+    setLoading(true);
+    setError('');
+
+    try {
+      const formData = new FormData();
+
+      Object.entries(pharmacyData).forEach(([key, value]) => {
+        formData.append(key, value);
+      });
+
+      formData.append('verificationToken', token);
+
+      formData.append(
+        'pharmacyLicense',
+        documents.pharmacyLicense
+      );
+
+      formData.append(
+        'pharmacistCertificate',
+        documents.pharmacistCertificate
+      );
+
+      if (documents.ownerIdentity) {
+        formData.append(
+          'ownerIdentity',
+          documents.ownerIdentity
+        );
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/pharmacy/register`,
+        {
+          method: 'POST',
+          body: formData
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.message || 'Pharmacy registration failed.'
+        );
+      }
+
+      setMessage(
+        'Pharmacy application submitted successfully. Please wait for admin verification.'
+      );
+
+      setPharmacyData({
+        ownerName: '',
+        pharmacyName: '',
+        email: '',
+        phone: '',
+        address: '',
+        registrationNumber: '',
+        password: '',
+        confirmPassword: ''
+      });
+
+      setDocuments({
+        pharmacyLicense: null,
+        pharmacistCertificate: null,
+        ownerIdentity: null
+      });
+
+      resetOtpVerification();
+    } catch (err) {
+      setError(err.message || 'Pharmacy registration failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Verify OTP and create account
   const handleVerifyOtp = async () => {
     setError('');
     setMessage('');
@@ -226,7 +455,14 @@ const Register = () => {
 
       setVerificationToken(token);
       setEmailVerified(true);
-      setMessage('Email verified successfully.');
+
+      setMessage('Email verified successfully. Creating your account...');
+
+      if (selectedRole === 'patient') {
+        await createPatientAccount(token);
+      } else if (selectedRole === 'pharmacy') {
+        await createPharmacyAccount(token);
+      }
     } catch (err) {
       setError(err.message || 'OTP verification failed.');
     } finally {
@@ -234,198 +470,39 @@ const Register = () => {
     }
   };
 
-  // Validate password fields
-  const validatePasswords = (password, confirmPassword) => {
-    if (password.length < 8) {
-      setError('Password must contain at least 8 characters.');
-      return false;
-    }
-
-    if (password !== confirmPassword) {
-      setError('Passwords do not match.');
-      return false;
-    }
-
-    return true;
-  };
-
-  // Patient Registration
+  // Patient form submission
   const handlePatientRegister = async (e) => {
     e.preventDefault();
 
     setError('');
     setMessage('');
 
-    if (!emailVerified || !verificationToken) {
-      setError('Please verify your email before registering.');
+    if (!validatePatientForm()) {
       return;
     }
 
-    if (
-      !validatePasswords(
-        patientData.password,
-        patientData.confirmPassword
-      )
-    ) {
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const response = await fetch(
-        `${API_BASE_URL}/auth/register`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            name: patientData.name.trim(),
-            email: patientData.email.trim().toLowerCase(),
-            phone: patientData.phone.trim(),
-            password: patientData.password,
-            verificationToken
-          })
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || 'Patient registration failed.'
-        );
-      }
-
-      setMessage(
-        'Patient registration successful. You can now log in.'
-      );
-
-      setPatientData({
-        name: '',
-        email: '',
-        phone: '',
-        password: '',
-        confirmPassword: ''
-      });
-
-      resetOtpVerification();
-    } catch (err) {
-      setError(err.message || 'Patient registration failed.');
-    } finally {
-      setLoading(false);
+    if (!otpSent) {
+      await handleSendOtp();
     }
   };
 
-  // Pharmacy Registration
+  // Pharmacy form submission
   const handlePharmacyRegister = async (e) => {
     e.preventDefault();
 
     setError('');
     setMessage('');
 
-    if (!emailVerified || !verificationToken) {
-      setError('Please verify your email before submitting your application.');
+    if (!validatePharmacyForm()) {
       return;
     }
 
-    if (
-      !validatePasswords(
-        pharmacyData.password,
-        pharmacyData.confirmPassword
-      )
-    ) {
-      return;
-    }
-
-    if (
-      !documents.pharmacyLicense ||
-      !documents.pharmacistCertificate
-    ) {
-      setError(
-        'Pharmacy license and pharmacist certificate are required.'
-      );
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      const formData = new FormData();
-
-      Object.entries(pharmacyData).forEach(([key, value]) => {
-        formData.append(key, value);
-      });
-
-      formData.append('verificationToken', verificationToken);
-
-      formData.append(
-        'pharmacyLicense',
-        documents.pharmacyLicense
-      );
-
-      formData.append(
-        'pharmacistCertificate',
-        documents.pharmacistCertificate
-      );
-
-      // Owner identity is optional
-      if (documents.ownerIdentity) {
-        formData.append(
-          'ownerIdentity',
-          documents.ownerIdentity
-        );
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/pharmacy/register`,
-        {
-          method: 'POST',
-          body: formData
-        }
-      );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.message || 'Pharmacy registration failed.'
-        );
-      }
-
-      setMessage(
-        'Pharmacy application submitted successfully. Please wait for admin verification.'
-      );
-
-      setPharmacyData({
-        ownerName: '',
-        pharmacyName: '',
-        email: '',
-        phone: '',
-        address: '',
-        registrationNumber: '',
-        password: '',
-        confirmPassword: ''
-      });
-
-      setDocuments({
-        pharmacyLicense: null,
-        pharmacistCertificate: null,
-        ownerIdentity: null
-      });
-
-      resetOtpVerification();
-
-      e.target.reset();
-    } catch (err) {
-      setError(err.message || 'Pharmacy registration failed.');
-    } finally {
-      setLoading(false);
+    if (!otpSent) {
+      await handleSendOtp();
     }
   };
 
-  // Change selected account type
+  // Account type selection
   const handleRoleChange = (role) => {
     setSelectedRole(role);
     setShowRegistrationForm(false);
@@ -434,9 +511,78 @@ const Register = () => {
     resetOtpVerification();
   };
 
-  // Change email after OTP has been sent
+  // Change email
   const handleChangeEmail = () => {
     resetOtpVerification();
+  };
+
+  // Reusable OTP input section
+  const renderOtpSection = () => {
+    if (!otpSent || emailVerified) {
+      return null;
+    }
+
+    return (
+      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
+        <div>
+          <h3 className="text-sm font-semibold text-[#0F2E3D]">
+            Verify Your Email
+          </h3>
+
+          <p className="mt-1 text-xs text-gray-500">
+            A 6-digit verification code has been sent to your email address.
+          </p>
+        </div>
+
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+          value={otp}
+          onChange={(e) =>
+            setOtp(
+              e.target.value.replace(/\D/g, '').slice(0, 6)
+            )
+          }
+          placeholder="Enter 6-digit OTP"
+          className={`${inputClass} text-center tracking-[0.4em]`}
+        />
+
+        <button
+          type="button"
+          onClick={handleVerifyOtp}
+          disabled={otpLoading || loading || otp.length !== 6}
+          className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white disabled:opacity-50"
+        >
+          {otpLoading || loading
+            ? 'Please wait...'
+            : 'Verify & Create Account'}
+        </button>
+
+        <div className="flex items-center justify-between text-xs">
+          <button
+            type="button"
+            onClick={handleSendOtp}
+            disabled={otpLoading || loading || cooldown > 0}
+            className="font-medium text-[#0B6E5B] disabled:opacity-50"
+          >
+            {cooldown > 0
+              ? `Resend OTP in ${cooldown}s`
+              : 'Resend OTP'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleChangeEmail}
+            disabled={otpLoading || loading}
+            className="text-gray-500 hover:text-[#0B6E5B] disabled:opacity-50"
+          >
+            Change email
+          </button>
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -559,16 +705,17 @@ const Register = () => {
               <div className="mb-4 rounded-lg bg-green-50 p-3 text-sm text-green-700">
                 {message}
 
-                {message.includes('successful') && (
-                  <div className="mt-2">
-                    <Link
-                      to="/login"
-                      className="font-semibold underline"
-                    >
-                      Go to Login
-                    </Link>
-                  </div>
-                )}
+                {message.includes('successfully') &&
+                  !otpSent && (
+                    <div className="mt-2">
+                      <Link
+                        to="/login"
+                        className="font-semibold underline"
+                      >
+                        Go to Login
+                      </Link>
+                    </div>
+                  )}
               </div>
             )}
 
@@ -673,74 +820,11 @@ const Register = () => {
                   autoComplete="email"
                   className={inputClass}
                   required
-                  disabled={emailVerified}
+                  disabled={otpSent}
                 />
 
-                {/* Patient Email OTP */}
-                {!emailVerified && (
-                  <>
-                    {!otpSent ? (
-                      <button
-                        type="button"
-                        onClick={handleSendOtp}
-                        disabled={otpLoading || !patientData.email.trim()}
-                        className="w-full rounded-lg border border-[#0B6E5B] py-3 text-sm font-semibold text-[#0B6E5B] hover:bg-[#F0FAF7] disabled:opacity-50"
-                      >
-                        {otpLoading ? 'Sending OTP...' : 'Send Email Verification OTP'}
-                      </button>
-                    ) : (
-                      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                        <label className="block text-sm font-medium text-gray-700">
-                          Enter 6-digit OTP
-                        </label>
-
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otp}
-                          onChange={(e) =>
-                            setOtp(
-                              e.target.value.replace(/\D/g, '').slice(0, 6)
-                            )
-                          }
-                          placeholder="Enter OTP"
-                          className={`${inputClass} text-center tracking-[0.4em]`}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={handleVerifyOtp}
-                          disabled={otpLoading || otp.length !== 6}
-                          className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white disabled:opacity-50"
-                        >
-                          {otpLoading ? 'Verifying...' : 'Verify OTP'}
-                        </button>
-
-                        <div className="flex items-center justify-between text-xs">
-                          <button
-                            type="button"
-                            onClick={handleSendOtp}
-                            disabled={otpLoading || cooldown > 0}
-                            className="font-medium text-[#0B6E5B] disabled:opacity-50"
-                          >
-                            {cooldown > 0
-                              ? `Resend OTP in ${cooldown}s`
-                              : 'Resend OTP'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleChangeEmail}
-                            className="text-gray-500 hover:text-[#0B6E5B]"
-                          >
-                            Change email
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
+                {/* OTP input appears after Create Account */}
+                {renderOtpSection()}
 
                 {emailVerified && (
                   <div className="rounded-lg bg-green-50 p-3 text-sm font-medium text-green-700">
@@ -793,13 +877,17 @@ const Register = () => {
                   Show passwords
                 </label>
 
-                <button
-                  type="submit"
-                  disabled={loading || !emailVerified || !verificationToken}
-                  className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white transition hover:bg-[#095747] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {loading ? 'Registering...' : 'Create Patient Account'}
-                </button>
+                {!otpSent && (
+                  <button
+                    type="submit"
+                    disabled={loading || otpLoading}
+                    className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white transition hover:bg-[#095747] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {otpLoading
+                      ? 'Sending OTP...'
+                      : 'Create Patient Account'}
+                  </button>
+                )}
               </form>
             )}
 
@@ -860,74 +948,10 @@ const Register = () => {
                   autoComplete="email"
                   className={inputClass}
                   required
-                  disabled={emailVerified}
+                  disabled={otpSent}
                 />
 
-                {/* Pharmacy Email OTP */}
-                {!emailVerified && (
-                  <>
-                    {!otpSent ? (
-                      <button
-                        type="button"
-                        onClick={handleSendOtp}
-                        disabled={otpLoading || !pharmacyData.email.trim()}
-                        className="w-full rounded-lg border border-[#0B6E5B] py-3 text-sm font-semibold text-[#0B6E5B] hover:bg-[#F0FAF7] disabled:opacity-50"
-                      >
-                        {otpLoading ? 'Sending OTP...' : 'Send Email Verification OTP'}
-                      </button>
-                    ) : (
-                      <div className="space-y-3 rounded-lg border border-gray-200 bg-gray-50 p-4">
-                        <label className="block text-sm font-medium text-gray-700">
-                          Enter 6-digit OTP
-                        </label>
-
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          maxLength={6}
-                          value={otp}
-                          onChange={(e) =>
-                            setOtp(
-                              e.target.value.replace(/\D/g, '').slice(0, 6)
-                            )
-                          }
-                          placeholder="Enter OTP"
-                          className={`${inputClass} text-center tracking-[0.4em]`}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={handleVerifyOtp}
-                          disabled={otpLoading || otp.length !== 6}
-                          className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white disabled:opacity-50"
-                        >
-                          {otpLoading ? 'Verifying...' : 'Verify OTP'}
-                        </button>
-
-                        <div className="flex items-center justify-between text-xs">
-                          <button
-                            type="button"
-                            onClick={handleSendOtp}
-                            disabled={otpLoading || cooldown > 0}
-                            className="font-medium text-[#0B6E5B] disabled:opacity-50"
-                          >
-                            {cooldown > 0
-                              ? `Resend OTP in ${cooldown}s`
-                              : 'Resend OTP'}
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={handleChangeEmail}
-                            className="text-gray-500 hover:text-[#0B6E5B]"
-                          >
-                            Change email
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
+                {renderOtpSection()}
 
                 {emailVerified && (
                   <div className="rounded-lg bg-green-50 p-3 text-sm font-medium text-green-700">
@@ -1050,13 +1074,17 @@ const Register = () => {
                   administrator verifies and approves your documents.
                 </div>
 
-                <button
-                  type="submit"
-                  disabled={loading || !emailVerified || !verificationToken}
-                  className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white transition hover:bg-[#095747] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {loading ? 'Submitting...' : 'Submit Pharmacy Application'}
-                </button>
+                {!otpSent && (
+                  <button
+                    type="submit"
+                    disabled={loading || otpLoading}
+                    className="w-full rounded-lg bg-[#0B6E5B] py-3 text-sm font-semibold text-white transition hover:bg-[#095747] disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {otpLoading
+                      ? 'Sending OTP...'
+                      : 'Submit Pharmacy Application'}
+                  </button>
+                )}
               </form>
             )}
 

@@ -1,12 +1,83 @@
 
 const mongoose = require('mongoose');
 
+// Validate a person's name.
+// Supports English and Nepali Unicode characters.
+const isValidPersonName = (value) => {
+  if (typeof value !== 'string') {
+    return false;
+  }
+
+  const name = value.normalize('NFKC').trim().replace(/\s+/g, ' ');
+
+  // Name length validation
+  if (name.length < 2 || name.length > 60) {
+    return false;
+  }
+
+  // Only letters, combining marks, spaces, apostrophes,
+  // hyphens and periods are allowed.
+  const namePattern =
+    /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*\.?$/u;
+
+  if (!namePattern.test(name)) {
+    return false;
+  }
+
+  // Extract letters only for additional checks.
+  const letters = name.match(/\p{L}/gu) || [];
+
+  if (letters.length < 2) {
+    return false;
+  }
+
+  const compactName = name
+    .replace(/[\s.'-]/g, '')
+    .toLowerCase();
+
+  // Reject repeated-character names such as aaaaaaa or xxxxxx.
+  if (/^(.)\1{2,}$/u.test(compactName)) {
+    return false;
+  }
+
+  // Reject common placeholder and test names.
+  const blockedNames = [
+    'test',
+    'testtest',
+    'demo',
+    'user',
+    'admin',
+    'abc',
+    'abcd',
+    'xyz',
+    'qwerty',
+    'asdf',
+    'unknown',
+    'sample',
+    'none',
+    'null'
+  ];
+
+  if (blockedNames.includes(compactName)) {
+    return false;
+  }
+
+  return true;
+};
+
 const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
       required: [true, 'Name is required'],
-      trim: true
+      trim: true,
+      minlength: [2, 'Name must contain at least 2 characters'],
+      maxlength: [60, 'Name cannot exceed 60 characters'],
+      validate: {
+        validator: isValidPersonName,
+        message:
+          'Please enter a valid name. Numbers, invalid symbols and placeholder names are not allowed.'
+      }
     },
 
     email: {

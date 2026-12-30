@@ -9,7 +9,7 @@ const {
 } = require('./emailService');
 
 const ONE_HOUR = 60 * 60 * 1000;
-
+  
 // Check pharmacy application deadlines
 const checkApplicationDeadlines = async () => {
   try {

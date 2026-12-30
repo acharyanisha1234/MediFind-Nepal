@@ -1,4 +1,3 @@
-
 const bcrypt = require('bcrypt');
 const crypto = require('crypto');
 
@@ -18,8 +17,71 @@ const {
 
 const ADMIN_EMAIL = 'admin@gmail.com';
 
-// Normalize Nepal mobile phone numbers
+// NORMALIZE PERSON NAME
+const normalizePersonName = (name) => {
+  return name
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ');
+};
+
+// VALIDATE OWNER NAME
+const isValidPersonName = (name) => {
+  if (typeof name !== 'string') return false;
+
+  const cleanName = normalizePersonName(name);
+
+  if (cleanName.length < 2 || cleanName.length > 60) {
+    return false;
+  }
+
+  const namePattern =
+    /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*\.?$/u;
+
+  if (!namePattern.test(cleanName)) {
+    return false;
+  }
+
+  const letters = cleanName.match(/\p{L}/gu) || [];
+
+  if (letters.length < 2) {
+    return false;
+  }
+
+  const compactName = cleanName
+    .replace(/[\s.'-]/g, '')
+    .toLowerCase();
+
+  if (/^(.)\1{2,}$/u.test(compactName)) {
+    return false;
+  }
+
+  const blockedNames = [
+    'test',
+    'testtest',
+    'demo',
+    'user',
+    'admin',
+    'abc',
+    'abcd',
+    'xyz',
+    'qwerty',
+    'asdf',
+    'unknown',
+    'sample',
+    'none',
+    'null'
+  ];
+
+  return !blockedNames.includes(compactName);
+};
+
+// NORMALIZE NEPAL MOBILE PHONE NUMBER
 const normalizePhone = (phone) => {
+  if (typeof phone !== 'string' && typeof phone !== 'number') {
+    return null;
+  }
+
   const cleaned = String(phone).replace(/[\s-]/g, '');
 
   let number = cleaned;
@@ -37,7 +99,11 @@ const normalizePhone = (phone) => {
   return `+977${number}`;
 };
 
-// Register a new pharmacy
+
+// ==================================================
+// REGISTER A NEW PHARMACY
+// ==================================================
+
 exports.registerPharmacy = async (req, res) => {
   let createdUser = null;
   let createdApplication = null;
@@ -57,7 +123,7 @@ exports.registerPharmacy = async (req, res) => {
       verificationToken
     } = req.body;
 
-    // Validate required fields
+    // Validate required fields.
     if (
       !pharmacyName ||
       !ownerName ||
@@ -71,11 +137,29 @@ exports.registerPharmacy = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide all required pharmacy details and email verification.'
+        message:
+          'Please provide all required pharmacy details and email verification.'
       });
     }
 
-    // Validate password
+    // Validate input types.
+    if (
+      typeof pharmacyName !== 'string' ||
+      typeof ownerName !== 'string' ||
+      typeof email !== 'string' ||
+      typeof password !== 'string' ||
+      typeof confirmPassword !== 'string' ||
+      typeof verificationToken !== 'string' ||
+      typeof address !== 'string' ||
+      typeof registrationNumber !== 'string'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid input format.'
+      });
+    }
+
+    // Validate password.
     if (password.length < 8) {
       return res.status(400).json({
         success: false,
@@ -90,7 +174,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Normalize email
+    // Normalize email.
     const normalizedEmail = email.trim().toLowerCase();
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -102,7 +186,57 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Validate and normalize Nepal phone number
+    // Validate owner name.
+    const normalizedOwnerName = normalizePersonName(ownerName);
+
+    if (!isValidPersonName(normalizedOwnerName)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid owner name using letters only.'
+      });
+    }
+
+    // Normalize pharmacy details.
+    const normalizedPharmacyName = pharmacyName.trim();
+
+    const normalizedRegistrationNumber =
+      registrationNumber.trim();
+
+    if (
+      normalizedPharmacyName.length < 2 ||
+      normalizedPharmacyName.length > 100
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please enter a valid pharmacy name.'
+      });
+    }
+
+    if (
+      normalizedRegistrationNumber.length < 2 ||
+      normalizedRegistrationNumber.length > 50
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid pharmacy registration number.'
+      });
+    }
+
+    if (address.trim().length < 3) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid pharmacy address.'
+      });
+    }
+
+    if (verificationToken.length < 32) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid email verification token.'
+      });
+    }
+
+    // Validate and normalize Nepal phone number.
     const normalizedPhone = normalizePhone(phone);
 
     if (!normalizedPhone) {
@@ -112,14 +246,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    const normalizedOwnerName = ownerName.trim();
-
-    const normalizedPharmacyName = pharmacyName.trim();
-
-    const normalizedRegistrationNumber =
-      registrationNumber.trim();
-
-    // Required documents
+    // Required documents.
     const pharmacyLicense = req.files?.pharmacyLicense?.[0];
 
     const pharmacistCertificate =
@@ -134,7 +261,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Check existing email
+    // Check existing email.
     const existingUser = await User.findOne({
       email: normalizedEmail
     });
@@ -146,7 +273,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Check existing pharmacy registration number
+    // Check existing pharmacy registration number.
     const existingApplication = await PharmacyApplication.findOne({
       registrationNumber: normalizedRegistrationNumber
     });
@@ -158,7 +285,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Check phone number account limit
+    // Check phone number account limit.
     const phoneAccounts = await User.find({
       phone: normalizedPhone
     }).select('name email');
@@ -170,7 +297,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // The second account must have a different name
+    // The second account must have a different name.
     const duplicatePhoneName = phoneAccounts.some(
       (account) =>
         account.name.trim().toLowerCase() ===
@@ -180,11 +307,12 @@ exports.registerPharmacy = async (req, res) => {
     if (duplicatePhoneName) {
       return res.status(409).json({
         success: false,
-        message: 'A different name is required when using an existing phone number.'
+        message:
+          'A different name is required when using an existing phone number.'
       });
     }
 
-    // Verify and atomically consume the one-time OTP proof
+    // Verify and consume one-time OTP proof.
     const verificationTokenHash = crypto
       .createHash('sha256')
       .update(verificationToken)
@@ -201,14 +329,15 @@ exports.registerPharmacy = async (req, res) => {
     if (!verifiedOtp) {
       return res.status(403).json({
         success: false,
-        message: 'Email verification is invalid or expired. Please verify your email again.'
+        message:
+          'Email verification is invalid or expired. Please verify your email again.'
       });
     }
 
-    // Hash password
+    // Hash password.
     const hashedPassword = await bcrypt.hash(password, 12);
 
-    // Create pharmacy user
+    // Create pharmacy user.
     createdUser = await User.create({
       name: normalizedOwnerName,
       email: normalizedEmail,
@@ -220,7 +349,7 @@ exports.registerPharmacy = async (req, res) => {
       tokenVersion: 0
     });
 
-    // Create pharmacy application
+    // Create pharmacy application.
     createdApplication = await PharmacyApplication.create({
       user: createdUser._id,
       pharmacyName: normalizedPharmacyName,
@@ -233,7 +362,7 @@ exports.registerPharmacy = async (req, res) => {
       status: 'pending'
     });
 
-    // Prepare documents for upload
+    // Prepare documents for upload.
     const documentsToUpload = [
       {
         file: pharmacyLicense,
@@ -252,7 +381,7 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Upload documents to AWS S3
+    // Upload documents to AWS S3.
     for (const document of documentsToUpload) {
       const uploadedDocument = await uploadFile(
         document.file,
@@ -268,15 +397,17 @@ exports.registerPharmacy = async (req, res) => {
       });
     }
 
-    // Save document metadata
+    // Save document metadata.
     await createdApplication.save();
 
-    // Send email notifications
+    // Send email notifications.
     const responseDeadline =
       createdApplication.responseDeadline;
 
     try {
-      console.log('Starting pharmacy registration email notifications...');
+      console.log(
+        'Starting pharmacy registration email notifications...'
+      );
 
       const admins = await User.find({
         role: 'admin',
@@ -296,7 +427,7 @@ exports.registerPharmacy = async (req, res) => {
         ...new Set(adminRecipients)
       ];
 
-      // Send pharmacy confirmation email
+      // Send pharmacy confirmation email.
       try {
         await sendPharmacyApplicationReceived({
           to: normalizedEmail,
@@ -309,6 +440,7 @@ exports.registerPharmacy = async (req, res) => {
         console.log(
           `Pharmacy confirmation email sent to ${normalizedEmail}`
         );
+
       } catch (emailError) {
         console.error(
           'Pharmacy confirmation email failed:',
@@ -316,7 +448,7 @@ exports.registerPharmacy = async (req, res) => {
         );
       }
 
-      // Send admin notification emails
+      // Send admin notification emails.
       for (const adminEmail of uniqueAdminRecipients) {
         try {
           await sendAdminNewApplicationNotification({
@@ -331,6 +463,7 @@ exports.registerPharmacy = async (req, res) => {
           console.log(
             `Admin notification email sent to ${adminEmail}`
           );
+
         } catch (emailError) {
           console.error(
             `Admin notification email failed for ${adminEmail}:`,
@@ -339,7 +472,9 @@ exports.registerPharmacy = async (req, res) => {
         }
       }
 
-      console.log('Pharmacy email notification process completed.');
+      console.log(
+        'Pharmacy email notification process completed.'
+      );
 
     } catch (emailError) {
       console.error(
@@ -348,7 +483,7 @@ exports.registerPharmacy = async (req, res) => {
       );
     }
 
-    // Registration successful
+    // Registration successful.
     return res.status(201).json({
       success: true,
       message:
@@ -366,7 +501,7 @@ exports.registerPharmacy = async (req, res) => {
   } catch (error) {
     console.error('Pharmacy registration error:', error);
 
-    // Delete uploaded S3 files if registration fails
+    // Delete uploaded S3 files if registration fails.
     for (const storageKey of uploadedFiles) {
       try {
         await deleteFile(storageKey);
@@ -378,7 +513,7 @@ exports.registerPharmacy = async (req, res) => {
       }
     }
 
-    // Delete incomplete database records
+    // Delete incomplete database records.
     try {
       if (createdApplication) {
         await PharmacyApplication.findByIdAndDelete(
@@ -391,6 +526,7 @@ exports.registerPharmacy = async (req, res) => {
           createdUser._id
         );
       }
+
     } catch (cleanupError) {
       console.error(
         'Registration database cleanup failed:',

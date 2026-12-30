@@ -14,10 +14,14 @@ const otpRoutes = require('./src/routes/otpRoutes');
 const pharmacyRoutes = require('./src/routes/pharmacyRoutes');
 const adminRoutes = require('./src/routes/adminRoutes');
 
-// Pharmacy application deadline scheduler
+// Services
 const {
   startApplicationDeadlineScheduler
 } = require('./src/services/applicationDeadlineScheduler');
+
+const {
+  verifyEmailConnection
+} = require('./src/services/emailService');
 
 const app = express();
 
@@ -101,14 +105,23 @@ app.use((err, req, res, next) => {
 // Start server only after MongoDB connection
 const startServer = async () => {
   try {
+    // Connect MongoDB
     await connectDB();
+    console.log('MongoDB connected successfully.');
 
+    // Verify Gmail SMTP connection
+    console.log('Checking Gmail SMTP connection...');
+
+    await verifyEmailConnection();
+
+    // Start pharmacy application deadline scheduler
     console.log(
       'Starting pharmacy application deadline scheduler...'
     );
 
     startApplicationDeadlineScheduler();
 
+    // Start Express server
     const PORT = process.env.PORT || 5000;
 
     app.listen(PORT, () => {
@@ -117,6 +130,7 @@ const startServer = async () => {
         `Environment: ${process.env.NODE_ENV || 'development'}`
       );
     });
+
   } catch (error) {
     console.error('Server startup failed:', error.message);
     process.exit(1);
