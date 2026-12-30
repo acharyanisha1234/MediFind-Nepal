@@ -1,59 +1,22 @@
 
-import { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 
 const AdminDashboard = () => {
-  const [language, setLanguage] = useState('en');
+  const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
 
-  const translations = {
-    en: {
-      dashboard: 'ADMIN DASHBOARD',
-      welcome: 'Welcome, Admin!',
-      description:
-        'Welcome to MediFind Nepal Admin Panel. Manage and monitor the platform from here.',
-      pharmacyApplications: 'Pharmacy Applications',
-      pharmacyDescription:
-        'Review and manage pharmacy registration applications.',
-      userManagement: 'User Management',
-      userDescription:
-        'Manage patient and pharmacy accounts.',
-      systemManagement: 'System Management',
-      systemDescription:
-        'Monitor and manage the MediFind Nepal platform.',
-      adminPortal: 'Admin Portal',
-      portalDescription:
-        'Your administrator account is successfully logged in.',
-      logout: 'Logout'
-    },
-
-    np: {
-      dashboard: 'प्रशासक ड्यासबोर्ड',
-      welcome: 'स्वागत छ, प्रशासक!',
-      description:
-        'MediFind Nepal प्रशासन प्यानलमा स्वागत छ। यहाँबाट प्लेटफर्म व्यवस्थापन र अनुगमन गर्नुहोस्।',
-      pharmacyApplications: 'फार्मेसी आवेदनहरू',
-      pharmacyDescription:
-        'फार्मेसी दर्ता आवेदनहरू समीक्षा तथा व्यवस्थापन गर्नुहोस्।',
-      userManagement: 'प्रयोगकर्ता व्यवस्थापन',
-      userDescription:
-        'बिरामी तथा फार्मेसी खाताहरू व्यवस्थापन गर्नुहोस्।',
-      systemManagement: 'प्रणाली व्यवस्थापन',
-      systemDescription:
-        'MediFind Nepal प्लेटफर्मको अनुगमन तथा व्यवस्थापन गर्नुहोस्।',
-      adminPortal: 'प्रशासक पोर्टल',
-      portalDescription:
-        'तपाईंको प्रशासक खाता सफलतापूर्वक लगइन भएको छ।',
-      logout: 'लगआउट'
-    }
+  const changeLanguage = (language) => {
+    i18n.changeLanguage(language);
+    localStorage.setItem('appLanguage', language);
   };
-
-  const t = translations[language];
 
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('role');
     localStorage.removeItem('rememberMe');
 
-    window.location.href = '/login';
+    navigate('/login');
   };
 
   return (
@@ -69,30 +32,30 @@ const AdminDashboard = () => {
         <div className="flex items-center gap-3">
 
           {/* Language Switcher */}
-          <div className="flex rounded-lg border border-gray-200 bg-gray-50 p-1">
+          <div className="flex items-center rounded-lg border border-gray-200 p-1">
 
             <button
               type="button"
-              onClick={() => setLanguage('en')}
+              onClick={() => changeLanguage('en')}
               className={`rounded-md px-3 py-2 text-sm font-medium transition ${
-                language === 'en'
+                i18n.language === 'en'
                   ? 'bg-[#0B6E5B] text-white'
-                  : 'text-gray-600 hover:bg-gray-200'
+                  : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              English
+              {t('language.english')}
             </button>
 
             <button
               type="button"
-              onClick={() => setLanguage('np')}
+              onClick={() => changeLanguage('ne')}
               className={`rounded-md px-3 py-2 text-sm font-medium transition ${
-                language === 'np'
+                i18n.language === 'ne'
                   ? 'bg-[#0B6E5B] text-white'
-                  : 'text-gray-600 hover:bg-gray-200'
+                  : 'text-gray-600 hover:bg-gray-100'
               }`}
             >
-              नेपाली
+              {t('language.nepali')}
             </button>
 
           </div>
@@ -102,7 +65,7 @@ const AdminDashboard = () => {
             onClick={handleLogout}
             className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
           >
-            {t.logout}
+            {t('admin.logout')}
           </button>
 
         </div>
@@ -114,76 +77,91 @@ const AdminDashboard = () => {
         {/* Welcome Section */}
         <div className="rounded-2xl bg-[#0B6E5B] p-8 text-white">
 
-          <p className="mb-2 text-sm text-teal-100">
-            {t.dashboard}
+          <p className="mb-2 text-sm font-medium text-teal-100">
+            {t('admin.dashboard')}
           </p>
 
           <h1 className="text-3xl font-bold">
-            {t.welcome}
+            {t('admin.welcome')}
           </h1>
 
           <p className="mt-3 max-w-2xl text-sm leading-6 text-teal-50">
-            {t.description}
+            {t('admin.description')}
           </p>
 
         </div>
 
-        {/* Overview Cards */}
-        <div className="mt-8 grid grid-cols-1 gap-5 md:grid-cols-3">
+        {/* Dashboard Cards */}
+        <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
 
-          <div className="rounded-xl bg-white p-6 shadow-sm">
+          {/* Pharmacy Applications */}
+          <Link
+            to="/admin-dashboard"
+            className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
+          >
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-teal-50 text-2xl">
+              🏥
+            </div>
 
             <h2 className="text-lg font-bold text-gray-800">
-              {t.pharmacyApplications}
+              {t('admin.pharmacyApplications')}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t.pharmacyDescription}
+              {t('admin.pharmacyDescription')}
+            </p>
+          </Link>
+
+          {/* User Management */}
+          <div className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-50 text-2xl">
+              👥
+            </div>
+
+            <h2 className="text-lg font-bold text-gray-800">
+              {t('admin.userManagement')}
+            </h2>
+
+            <p className="mt-2 text-sm leading-6 text-gray-500">
+              {t('admin.userDescription')}
             </p>
 
           </div>
 
-          <div className="rounded-xl bg-white p-6 shadow-sm">
+          {/* System Management */}
+          <div className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-purple-50 text-2xl">
+              ⚙️
+            </div>
 
             <h2 className="text-lg font-bold text-gray-800">
-              {t.userManagement}
+              {t('admin.systemManagement')}
             </h2>
 
             <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t.userDescription}
-            </p>
-
-          </div>
-
-          <div className="rounded-xl bg-white p-6 shadow-sm">
-
-            <h2 className="text-lg font-bold text-gray-800">
-              {t.systemManagement}
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t.systemDescription}
+              {t('admin.systemDescription')}
             </p>
 
           </div>
 
         </div>
 
-        {/* Admin Portal */}
+        {/* Admin Portal Information */}
         <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
 
           <h2 className="text-lg font-bold text-gray-800">
-            {t.adminPortal}
+            {t('admin.adminPortal')}
           </h2>
 
           <p className="mt-2 text-sm text-gray-500">
-            {t.portalDescription}
+            {t('admin.portalDescription')}
           </p>
 
         </div>
 
       </main>
-
     </div>
   );
 };

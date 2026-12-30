@@ -1,0 +1,16 @@
+{
+  "admin": {
+    "dashboard": "ADMIN DASHBOARD",
+    "welcome": "Welcome, Admin!",
+    "description": "Welcome to MediFind Nepal Admin Panel. Manage and monitor the platform from here.",
+    "pharmacyApplications": "Pharmacy Applications",
+    "pharmacyDescription": "Review and manage pharmacy registration applications.",
+    "userManagement": "User Management",
+    "userDescription": "Manage patient and pharmacy accounts.",
+    "systemManagement": "System Management",
+    "systemDescription": "Monitor and manage the MediFind Nepal platform.",
+    "adminPortal": "Admin Portal",
+    "portalDescription": "Your administrator account is successfully logged in.",
+    "logout": "Logout"
+  }
+}
