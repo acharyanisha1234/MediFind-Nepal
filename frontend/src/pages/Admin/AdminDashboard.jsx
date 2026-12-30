@@ -13,7 +13,10 @@ import {
   XCircle,
   AlertTriangle,
   RefreshCw,
-  ClipboardList
+  ClipboardList,
+  Bell,
+  ArrowRight,
+  CalendarDays
 } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
@@ -31,8 +34,12 @@ const AdminDashboard = () => {
     overdueApplications: 0
   });
 
+  const [pendingApplications, setPendingApplications] = useState([]);
+
   const [loading, setLoading] = useState(true);
+  const [applicationsLoading, setApplicationsLoading] = useState(true);
   const [error, setError] = useState('');
+  const [applicationsError, setApplicationsError] = useState('');
 
   const changeLanguage = (language) => {
     i18n.changeLanguage(language);
@@ -47,7 +54,7 @@ const AdminDashboard = () => {
     navigate('/login');
   };
 
-  // Fetch dashboard statistics from backend
+  // Fetch dashboard statistics
   const fetchDashboardStatistics = useCallback(async () => {
     try {
       setLoading(true);
@@ -90,9 +97,63 @@ const AdminDashboard = () => {
     }
   }, [navigate, t]);
 
+  // Fetch pending pharmacy applications
+  const fetchPendingApplications = useCallback(async () => {
+    try {
+      setApplicationsLoading(true);
+      setApplicationsError('');
+
+      const token = localStorage.getItem('token');
+
+      if (!token) {
+        navigate('/login');
+        return;
+      }
+
+      const response = await fetch(
+        `${API_BASE_URL}/admin/pharmacies/pending`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        }
+      );
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || t('admin.applicationsError')
+        );
+      }
+
+      setPendingApplications(
+        Array.isArray(result.data) ? result.data : []
+      );
+
+    } catch (err) {
+      console.error('Pending applications error:', err);
+      setApplicationsError(
+        err.message || t('admin.applicationsError')
+      );
+
+    } finally {
+      setApplicationsLoading(false);
+    }
+  }, [navigate, t]);
+
+  // Load dashboard data
   useEffect(() => {
     fetchDashboardStatistics();
-  }, [fetchDashboardStatistics]);
+    fetchPendingApplications();
+  }, [fetchDashboardStatistics, fetchPendingApplications]);
+
+  const refreshDashboard = () => {
+    fetchDashboardStatistics();
+    fetchPendingApplications();
+  };
 
   const statisticsCards = [
     {
@@ -167,6 +228,19 @@ const AdminDashboard = () => {
     }
   ];
 
+  const formatDate = (date) => {
+    if (!date) return '-';
+
+    return new Date(date).toLocaleDateString(
+      i18n.language === 'ne' ? 'ne-NP' : 'en-US',
+      {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric'
+      }
+    );
+  };
+
   return (
     <div className="min-h-screen bg-[#F4FAF8]">
 
@@ -185,9 +259,7 @@ const AdminDashboard = () => {
 
         <div className="flex items-center gap-3">
 
-          {/* Language Switcher */}
           <div className="flex items-center rounded-lg border border-gray-200 p-1">
-
             <button
               type="button"
               onClick={() => changeLanguage('en')}
@@ -211,10 +283,8 @@ const AdminDashboard = () => {
             >
               {t('language.nepali')}
             </button>
-
           </div>
 
-          {/* Logout */}
           <button
             onClick={handleLogout}
             className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-100"
@@ -261,12 +331,14 @@ const AdminDashboard = () => {
 
             <button
               type="button"
-              onClick={fetchDashboardStatistics}
-              disabled={loading}
+              onClick={refreshDashboard}
+              disabled={loading || applicationsLoading}
               className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <RefreshCw
-                className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`}
+                className={`h-4 w-4 ${
+                  loading || applicationsLoading ? 'animate-spin' : ''
+                }`}
               />
 
               {t('admin.refresh')}
@@ -274,13 +346,9 @@ const AdminDashboard = () => {
 
           </div>
 
-          {/* Error Message */}
           {error && (
             <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 p-4">
-
-              <p className="text-sm text-red-700">
-                {error}
-              </p>
+              <p className="text-sm text-red-700">{error}</p>
 
               <button
                 type="button"
@@ -289,11 +357,9 @@ const AdminDashboard = () => {
               >
                 {t('admin.tryAgain')}
               </button>
-
             </div>
           )}
 
-          {/* Statistics Cards */}
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 
             {statisticsCards.map((card) => {
@@ -304,7 +370,6 @@ const AdminDashboard = () => {
                   key={card.title}
                   className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
                 >
-
                   <div className="flex items-center justify-between">
 
                     <div>
@@ -333,16 +398,150 @@ const AdminDashboard = () => {
                     </div>
 
                   </div>
-
                 </div>
               );
             })}
 
           </div>
+        </section>
+
+        {/* Pharmacy Application Notifications */}
+        <section className="mt-10">
+
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+
+            <div className="flex items-center gap-3">
+
+              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-50">
+                <Bell className="h-5 w-5 text-[#0B6E5B]" />
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-gray-800">
+                  {t('admin.newApplications')}
+                </h2>
+
+                <p className="mt-1 text-sm text-gray-500">
+                  {t('admin.newApplicationsDescription')}
+                </p>
+              </div>
+
+              {!applicationsLoading && pendingApplications.length > 0 && (
+                <span className="flex h-6 min-w-6 items-center justify-center rounded-full bg-red-100 px-2 text-xs font-bold text-red-700">
+                  {pendingApplications.length}
+                </span>
+              )}
+
+            </div>
+
+          </div>
+
+          {applicationsError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 p-4">
+              <p className="text-sm text-red-700">
+                {applicationsError}
+              </p>
+            </div>
+          )}
+
+          {applicationsLoading ? (
+            <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
+              <div className="animate-pulse space-y-4">
+                <div className="h-4 w-1/3 rounded bg-gray-200" />
+                <div className="h-4 w-2/3 rounded bg-gray-200" />
+                <div className="h-10 w-32 rounded bg-gray-200" />
+              </div>
+            </div>
+          ) : !applicationsError && pendingApplications.length === 0 ? (
+            <div className="rounded-xl border border-gray-100 bg-white px-6 py-10 text-center shadow-sm">
+
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-gray-100">
+                <Bell className="h-6 w-6 text-gray-400" />
+              </div>
+
+              <h3 className="font-semibold text-gray-700">
+                {t('admin.noNewApplications')}
+              </h3>
+
+              <p className="mt-2 text-sm text-gray-500">
+                {t('admin.noNewApplicationsDescription')}
+              </p>
+
+            </div>
+          ) : (
+            <div className="space-y-4">
+
+              {pendingApplications.map((application) => (
+                <div
+                  key={application.id}
+                  className="rounded-xl border border-gray-100 bg-white p-5 shadow-sm transition hover:border-teal-200 hover:shadow-md"
+                >
+
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+
+                    <div className="flex items-start gap-4">
+
+                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-teal-50">
+                        <Building2 className="h-5 w-5 text-[#0B6E5B]" />
+                      </div>
+
+                      <div className="min-w-0">
+
+                        <div className="flex flex-wrap items-center gap-2">
+
+                          <h3 className="font-bold text-gray-800">
+                            {application.pharmacyName}
+                          </h3>
+
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-700">
+                            {t('admin.pendingBadge')}
+                          </span>
+
+                        </div>
+
+                        <p className="mt-1 text-sm text-gray-600">
+                          {t('admin.owner')}: {application.ownerName}
+                        </p>
+
+                        <p className="mt-1 break-all text-sm text-gray-500">
+                          {application.email}
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+
+                          <CalendarDays className="h-4 w-4" />
+
+                          <span>
+                            {t('admin.submittedOn')}:{' '}
+                            {formatDate(application.submittedAt)}
+                          </span>
+
+                        </div>
+
+                      </div>
+
+                    </div>
+
+                    <Link
+                      to={`/admin/pharmacy-applications/${application.id}`}
+                      className="inline-flex shrink-0 items-center justify-center gap-2 self-start rounded-lg bg-[#0B6E5B] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#095747]"
+                    >
+                      {t('admin.reviewApplication')}
+
+                      <ArrowRight className="h-4 w-4" />
+                    </Link>
+
+                  </div>
+
+                </div>
+              ))}
+
+            </div>
+          )}
 
         </section>
 
-        {/* Dashboard Management Cards */}
+        {/* Management Cards */}
         <section className="mt-10">
 
           <h2 className="mb-5 text-xl font-bold text-gray-800">
@@ -394,7 +593,6 @@ const AdminDashboard = () => {
             })}
 
           </div>
-
         </section>
 
         {/* Admin Portal Information */}

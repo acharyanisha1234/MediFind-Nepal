@@ -56,7 +56,12 @@ exports.verifyToken = async (req, res, next) => {
       });
     }
 
-    if (user.isEmailVerified !== true) {
+    // Email verification is required for patients and pharmacies.
+    // Admin accounts do not require email verification.
+    if (
+      user.role !== 'admin' &&
+      user.isEmailVerified !== true
+    ) {
       return res.status(403).json({
         success: false,
         message: 'Please verify your email before accessing your account.'
