@@ -4,6 +4,105 @@ import { Link } from 'react-router-dom';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
+// Validate English and Nepali person names.
+const normalizePersonName = (value) => {
+  if (typeof value !== 'string') return '';
+
+  return value
+    .normalize('NFKC')
+    .trim()
+    .replace(/\s+/g, ' ');
+};
+
+const isValidPersonName = (value) => {
+  const name = normalizePersonName(value);
+
+  if (name.length < 2 || name.length > 60) {
+    return false;
+  }
+
+  const namePattern =
+    /^[\p{L}\p{M}]+(?:[ .'-][\p{L}\p{M}]+)*\.?$/u;
+
+  if (!namePattern.test(name)) {
+    return false;
+  }
+
+  const compactName = name
+    .replace(/[\s.'-]/g, '')
+    .toLowerCase();
+
+  // Reject repeated-character names.
+  if (/^(.)\1{2,}$/u.test(compactName)) {
+    return false;
+  }
+
+  // Reject common placeholder and keyboard names.
+  const blockedNames = [
+    'test',
+    'testtest',
+    'demo',
+    'user',
+    'admin',
+    'abc',
+    'abcd',
+    'xyz',
+    'qwerty',
+    'asdf',
+    'unknown',
+    'sample',
+    'none',
+    'null',
+    'asdfgh',
+    'asdfghjkl',
+    'zxcv',
+    'zxcvb',
+    'qwert',
+    'qwertyuiop',
+    'password'
+  ];
+
+  if (blockedNames.includes(compactName)) {
+    return false;
+  }
+
+  // Reject keyboard patterns.
+  const keyboardPatterns = [
+    /qwerty/i,
+    /asdfgh/i,
+    /zxcvbn/i,
+    /qwert/i,
+    /asdf/i,
+    /zxcv/i
+  ];
+
+  if (keyboardPatterns.some((pattern) => pattern.test(compactName))) {
+    return false;
+  }
+
+  // Reject random Latin-letter combinations without vowels.
+  // This does not affect Nepali Unicode names.
+  const words = name
+    .replace(/[.'-]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  for (const word of words) {
+    if (/\p{Script=Latin}/u.test(word)) {
+      const latinLetters = word.match(/\p{Script=Latin}/gu) || [];
+
+      if (
+        latinLetters.length >= 3 &&
+        !/[aeiouy]/i.test(word)
+      ) {
+        return false;
+      }
+    }
+  }
+
+  return true;
+};
+
 const Register = () => {
   const [selectedRole, setSelectedRole] = useState('');
   const [showRegistrationForm, setShowRegistrationForm] = useState(false);
@@ -97,6 +196,10 @@ const Register = () => {
     if (name === 'email') {
       resetOtpVerification();
     }
+
+    if (name === 'name') {
+      setError('');
+    }
   };
 
   // Pharmacy input changes
@@ -110,6 +213,10 @@ const Register = () => {
 
     if (name === 'email') {
       resetOtpVerification();
+    }
+
+    if (name === 'ownerName') {
+      setError('');
     }
   };
 
@@ -138,8 +245,12 @@ const Register = () => {
 
   // Validate patient details before sending OTP
   const validatePatientForm = () => {
-    if (!patientData.name.trim()) {
-      setError('Please enter your full name.');
+    const cleanName = normalizePersonName(patientData.name);
+
+    if (!isValidPersonName(cleanName)) {
+      setError(
+        'Please enter a valid full name. Random letters, numbers, repeated characters and placeholder names are not allowed.'
+      );
       return false;
     }
 
@@ -167,13 +278,24 @@ const Register = () => {
 
   // Validate pharmacy details before sending OTP
   const validatePharmacyForm = () => {
-    if (!pharmacyData.ownerName.trim()) {
-      setError('Please enter pharmacist or owner name.');
+    const cleanOwnerName = normalizePersonName(
+      pharmacyData.ownerName
+    );
+
+    if (!isValidPersonName(cleanOwnerName)) {
+      setError(
+        'Please enter a valid pharmacist or owner name. Random letters, numbers, repeated characters and placeholder names are not allowed.'
+      );
       return false;
     }
 
-    if (!pharmacyData.pharmacyName.trim()) {
-      setError('Please enter pharmacy name.');
+    if (
+      pharmacyData.pharmacyName.trim().length < 2 ||
+      pharmacyData.pharmacyName.trim().length > 100
+    ) {
+      setError(
+        'Pharmacy name must contain between 2 and 100 characters.'
+      );
       return false;
     }
 
@@ -292,7 +414,7 @@ const Register = () => {
             'Content-Type': 'application/json'
           },
           body: JSON.stringify({
-            name: patientData.name.trim(),
+            name: normalizePersonName(patientData.name),
             email: patientData.email.trim().toLowerCase(),
             phone: patientData.phone.trim(),
             password: patientData.password,
@@ -338,7 +460,11 @@ const Register = () => {
       const formData = new FormData();
 
       Object.entries(pharmacyData).forEach(([key, value]) => {
-        formData.append(key, value);
+        if (key === 'ownerName') {
+          formData.append(key, normalizePersonName(value));
+        } else {
+          formData.append(key, value);
+        }
       });
 
       formData.append('verificationToken', token);
@@ -805,9 +931,20 @@ const Register = () => {
                   name="name"
                   value={patientData.name}
                   onChange={handlePatientChange}
+                  onBlur={() => {
+                    if (
+                      patientData.name.trim() &&
+                      !isValidPersonName(patientData.name)
+                    ) {
+                      setError(
+                        'Please enter a valid full name. Random letters, numbers and repeated characters are not allowed.'
+                      );
+                    }
+                  }}
                   placeholder="Full Name"
                   autoComplete="name"
                   className={inputClass}
+                  maxLength={60}
                   required
                 />
 
@@ -923,9 +1060,20 @@ const Register = () => {
                   name="ownerName"
                   value={pharmacyData.ownerName}
                   onChange={handlePharmacyChange}
+                  onBlur={() => {
+                    if (
+                      pharmacyData.ownerName.trim() &&
+                      !isValidPersonName(pharmacyData.ownerName)
+                    ) {
+                      setError(
+                        'Please enter a valid pharmacist or owner name. Random letters and numbers are not allowed.'
+                      );
+                    }
+                  }}
                   placeholder="Pharmacist / Owner Name"
                   autoComplete="name"
                   className={inputClass}
+                  maxLength={60}
                   required
                 />
 
@@ -936,6 +1084,7 @@ const Register = () => {
                   onChange={handlePharmacyChange}
                   placeholder="Pharmacy Name"
                   className={inputClass}
+                  maxLength={100}
                   required
                 />
 

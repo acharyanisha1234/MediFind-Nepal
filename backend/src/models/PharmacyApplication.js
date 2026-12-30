@@ -1,5 +1,7 @@
-
 const mongoose = require('mongoose');
+const {
+  isValidPersonName
+} = require('../utils/nameValidation');
 
 const pharmacyApplicationSchema = new mongoose.Schema(
   {
@@ -13,13 +15,21 @@ const pharmacyApplicationSchema = new mongoose.Schema(
     pharmacyName: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      minlength: [2, 'Pharmacy name must contain at least 2 characters'],
+      maxlength: [100, 'Pharmacy name cannot exceed 100 characters']
     },
 
     ownerName: {
       type: String,
       required: true,
-      trim: true
+      trim: true,
+      minlength: [2, 'Owner name must contain at least 2 characters'],
+      maxlength: [60, 'Owner name cannot exceed 60 characters'],
+      validate: {
+        validator: isValidPersonName,
+        message: 'Please enter a valid pharmacist or owner name.'
+      }
     },
 
     email: {
@@ -88,20 +98,20 @@ const pharmacyApplicationSchema = new mongoose.Schema(
       required: true
     },
 
-    // Admin response deadline: 24 hours after application creation
+    // Admin response deadline: 24 hours after application creation.
     responseDeadline: {
       type: Date,
       default: () => new Date(Date.now() + 24 * 60 * 60 * 1000),
       required: true
     },
 
-    // Tracks whether the 1-hour reminder email has been sent
+    // Tracks whether the 1-hour reminder email has been sent.
     deadlineReminderSentAt: {
       type: Date,
       default: null
     },
 
-    // Tracks whether the overdue notification has been sent
+    // Tracks whether the overdue notification has been sent.
     overdueNotificationSentAt: {
       type: Date,
       default: null

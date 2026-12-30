@@ -24,23 +24,16 @@ const isValidPersonName = (value) => {
     return false;
   }
 
-  // Extract letters only for additional checks.
-  const letters = name.match(/\p{L}/gu) || [];
-
-  if (letters.length < 2) {
-    return false;
-  }
-
   const compactName = name
     .replace(/[\s.'-]/g, '')
     .toLowerCase();
 
-  // Reject repeated-character names such as aaaaaaa or xxxxxx.
+  // Reject repeated-character names.
   if (/^(.)\1{2,}$/u.test(compactName)) {
     return false;
   }
 
-  // Reject common placeholder and test names.
+  // Reject common placeholder and keyboard names.
   const blockedNames = [
     'test',
     'testtest',
@@ -55,11 +48,52 @@ const isValidPersonName = (value) => {
     'unknown',
     'sample',
     'none',
-    'null'
+    'null',
+    'asdfgh',
+    'asdfghjkl',
+    'zxcv',
+    'zxcvb',
+    'qwert',
+    'qwertyuiop',
+    'password'
   ];
 
   if (blockedNames.includes(compactName)) {
     return false;
+  }
+
+  // Reject keyboard sequences even when combined with other letters.
+  const keyboardPatterns = [
+    /qwerty/i,
+    /asdfgh/i,
+    /zxcvbn/i,
+    /qwert/i,
+    /asdf/i,
+    /zxcv/i
+  ];
+
+  if (keyboardPatterns.some((pattern) => pattern.test(compactName))) {
+    return false;
+  }
+
+  // Reject random Latin-letter combinations without vowels.
+  // Nepali Unicode names are not affected by this check.
+  const words = name
+    .replace(/[.'-]/g, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+
+  for (const word of words) {
+    if (/\p{Script=Latin}/u.test(word)) {
+      const latinLetters = word.match(/\p{Script=Latin}/gu) || [];
+
+      if (
+        latinLetters.length >= 3 &&
+        !/[aeiouy]/i.test(word)
+      ) {
+        return false;
+      }
+    }
   }
 
   return true;
@@ -76,7 +110,7 @@ const userSchema = new mongoose.Schema(
       validate: {
         validator: isValidPersonName,
         message:
-          'Please enter a valid name. Numbers, invalid symbols and placeholder names are not allowed.'
+          'Please enter a valid name. Random letters, numbers, invalid symbols and placeholder names are not allowed.'
       }
     },
 
