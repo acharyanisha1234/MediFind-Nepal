@@ -1,6 +1,12 @@
 
-import { useNavigate, Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import {
+  Building2,
+  Users,
+  Settings,
+  ShieldCheck
+} from 'lucide-react';
 
 const AdminDashboard = () => {
   const navigate = useNavigate();
@@ -19,15 +25,49 @@ const AdminDashboard = () => {
     navigate('/login');
   };
 
+  const dashboardCards = [
+    {
+      title: t('admin.pharmacyApplications'),
+      description: t('admin.pharmacyDescription'),
+      icon: Building2,
+      iconColor: 'text-teal-700',
+      iconBackground: 'bg-teal-50',
+      link: '/admin-dashboard',
+      clickable: true
+    },
+    {
+      title: t('admin.userManagement'),
+      description: t('admin.userDescription'),
+      icon: Users,
+      iconColor: 'text-blue-700',
+      iconBackground: 'bg-blue-50',
+      clickable: false
+    },
+    {
+      title: t('admin.systemManagement'),
+      description: t('admin.systemDescription'),
+      icon: Settings,
+      iconColor: 'text-purple-700',
+      iconBackground: 'bg-purple-50',
+      clickable: false
+    }
+  ];
+
   return (
     <div className="min-h-screen bg-[#F4FAF8]">
 
       {/* Navbar */}
       <nav className="flex flex-wrap items-center justify-between gap-4 bg-white px-6 py-5 shadow-sm md:px-12">
 
-        <h1 className="text-xl font-bold text-[#0B6E5B]">
-          MediFind Nepal
-        </h1>
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50">
+            <ShieldCheck className="h-6 w-6 text-[#0B6E5B]" />
+          </div>
+
+          <h1 className="text-xl font-bold text-[#0B6E5B]">
+            MediFind Nepal
+          </h1>
+        </div>
 
         <div className="flex items-center gap-3">
 
@@ -94,70 +134,70 @@ const AdminDashboard = () => {
         {/* Dashboard Cards */}
         <div className="mt-8 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
 
-          {/* Pharmacy Applications */}
-          <Link
-            to="/admin-dashboard"
-            className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md"
-          >
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-teal-50 text-2xl">
-              🏥
-            </div>
+          {dashboardCards.map((card, index) => {
+            const Icon = card.icon;
 
-            <h2 className="text-lg font-bold text-gray-800">
-              {t('admin.pharmacyApplications')}
-            </h2>
+            const cardContent = (
+              <>
+                <div
+                  className={`mb-5 flex h-12 w-12 items-center justify-center rounded-xl ${card.iconBackground}`}
+                >
+                  <Icon
+                    className={`h-6 w-6 ${card.iconColor}`}
+                    strokeWidth={1.8}
+                  />
+                </div>
 
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t('admin.pharmacyDescription')}
-            </p>
-          </Link>
+                <h2 className="text-lg font-bold text-gray-800">
+                  {card.title}
+                </h2>
 
-          {/* User Management */}
-          <div className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
+                <p className="mt-2 text-sm leading-6 text-gray-500">
+                  {card.description}
+                </p>
+              </>
+            );
 
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-blue-50 text-2xl">
-              👥
-            </div>
-
-            <h2 className="text-lg font-bold text-gray-800">
-              {t('admin.userManagement')}
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t('admin.userDescription')}
-            </p>
-
-          </div>
-
-          {/* System Management */}
-          <div className="rounded-xl bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:shadow-md">
-
-            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-purple-50 text-2xl">
-              ⚙️
-            </div>
-
-            <h2 className="text-lg font-bold text-gray-800">
-              {t('admin.systemManagement')}
-            </h2>
-
-            <p className="mt-2 text-sm leading-6 text-gray-500">
-              {t('admin.systemDescription')}
-            </p>
-
-          </div>
+            return card.clickable ? (
+              <Link
+                key={index}
+                to={card.link}
+                className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm transition hover:-translate-y-1 hover:border-teal-200 hover:shadow-md"
+              >
+                {cardContent}
+              </Link>
+            ) : (
+              <div
+                key={index}
+                className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm"
+              >
+                {cardContent}
+              </div>
+            );
+          })}
 
         </div>
 
         {/* Admin Portal Information */}
-        <div className="mt-8 rounded-xl bg-white p-6 shadow-sm">
+        <div className="mt-8 rounded-xl border border-gray-100 bg-white p-6 shadow-sm">
 
-          <h2 className="text-lg font-bold text-gray-800">
-            {t('admin.adminPortal')}
-          </h2>
+          <div className="flex items-center gap-3">
 
-          <p className="mt-2 text-sm text-gray-500">
-            {t('admin.portalDescription')}
-          </p>
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-teal-50">
+              <ShieldCheck className="h-5 w-5 text-[#0B6E5B]" />
+            </div>
+
+            <div>
+              <h2 className="text-lg font-bold text-gray-800">
+                {t('admin.adminPortal')}
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                {t('admin.portalDescription')}
+              </p>
+            </div>
+
+          </div>
 
         </div>
 
