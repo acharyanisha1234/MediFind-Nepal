@@ -44,6 +44,9 @@ const AdminDashboard = () => {
   const [error, setError] = useState('');
   const [applicationsError, setApplicationsError] = useState('');
 
+  // Store the latest dashboard check time
+  const [lastChecked, setLastChecked] = useState(null);
+
   const changeLanguage = (language) => {
     i18n.changeLanguage(language);
     localStorage.setItem('appLanguage', language);
@@ -147,16 +150,31 @@ const AdminDashboard = () => {
     }
   }, [navigate, t]);
 
-  // Load dashboard data
-  useEffect(() => {
-    fetchDashboardStatistics();
-    fetchPendingApplications();
+  // Refresh both dashboard sections
+  const refreshDashboard = useCallback(async () => {
+    await Promise.all([
+      fetchDashboardStatistics(),
+      fetchPendingApplications()
+    ]);
+
+    setLastChecked(new Date());
   }, [fetchDashboardStatistics, fetchPendingApplications]);
 
-  // Refresh both dashboard sections
-  const refreshDashboard = () => {
-    fetchDashboardStatistics();
-    fetchPendingApplications();
+  // Load dashboard data when the component mounts
+  useEffect(() => {
+    refreshDashboard();
+  }, [refreshDashboard]);
+
+  // Refresh statistics and update the check time
+  const refreshStatistics = async () => {
+    await fetchDashboardStatistics();
+    setLastChecked(new Date());
+  };
+
+  // Refresh applications and update the check time
+  const refreshApplications = async () => {
+    await fetchPendingApplications();
+    setLastChecked(new Date());
   };
 
   const statisticsCards = [
@@ -241,6 +259,22 @@ const AdminDashboard = () => {
         year: 'numeric',
         month: 'short',
         day: 'numeric'
+      }
+    );
+  };
+
+  // Format the latest dashboard check time
+  const formatLastChecked = (date) => {
+    if (!date) return '-';
+
+    return new Date(date).toLocaleString(
+      i18n.language === 'ne' ? 'ne-NP' : 'en-US',
+      {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit'
       }
     );
   };
@@ -331,6 +365,17 @@ const AdminDashboard = () => {
               <p className="mt-1 text-sm text-gray-500">
                 {t('admin.statisticsDescription')}
               </p>
+
+              {/* Last Checked Time */}
+              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
+                <Clock className="h-3.5 w-3.5" />
+
+                <span>{t('admin.lastChecked')}:</span>
+
+                <span className="font-medium text-gray-700">
+                  {formatLastChecked(lastChecked)}
+                </span>
+              </p>
             </div>
 
             <button
@@ -356,7 +401,7 @@ const AdminDashboard = () => {
 
               <button
                 type="button"
-                onClick={fetchDashboardStatistics}
+                onClick={refreshStatistics}
                 className="text-sm font-semibold text-red-700 underline"
               >
                 {t('admin.tryAgain')}
@@ -441,7 +486,7 @@ const AdminDashboard = () => {
             {/* Refresh pending applications */}
             <button
               type="button"
-              onClick={fetchPendingApplications}
+              onClick={refreshApplications}
               disabled={applicationsLoading}
               className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -464,7 +509,7 @@ const AdminDashboard = () => {
 
               <button
                 type="button"
-                onClick={fetchPendingApplications}
+                onClick={refreshApplications}
                 disabled={applicationsLoading}
                 className="text-sm font-semibold text-red-700 underline disabled:opacity-50"
               >
@@ -537,7 +582,6 @@ const AdminDashboard = () => {
                             {application.email}
                           </p>
 
-                          {/* Phone Number */}
                           {application.phone && (
                             <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
                               <Phone className="h-4 w-4 shrink-0" />
@@ -545,7 +589,6 @@ const AdminDashboard = () => {
                             </div>
                           )}
 
-                          {/* Pharmacy Address */}
                           {application.address && (
                             <div className="mt-2 flex items-start gap-2 text-sm text-gray-500">
                               <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
@@ -553,7 +596,6 @@ const AdminDashboard = () => {
                             </div>
                           )}
 
-                          {/* Registration Number */}
                           {application.registrationNumber && (
                             <div className="mt-2 flex items-center gap-2 text-sm text-gray-500">
                               <Hash className="h-4 w-4 shrink-0" />
